@@ -2,7 +2,6 @@
 
 import json
 import sys
-import time
 import warnings
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -47,7 +46,7 @@ DEFAULT_OPTIMAL_MODEL_CACHE_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "optimal_model.json"
 )
 
-# Pure predictive-accuracy scoring weights for final model selection (100% accuracy, 0% runtime)
+# Equal predictive-accuracy scoring weights across RMSE, MAE, and R^2
 FINAL_RMSE_SCORE_WEIGHT = 1.0 / 3.0
 FINAL_MAE_SCORE_WEIGHT = 1.0 / 3.0
 FINAL_R_SQUARED_SCORE_WEIGHT = 1.0 / 3.0
@@ -55,7 +54,7 @@ FINAL_R_SQUARED_SCORE_WEIGHT = 1.0 / 3.0
 
 @dataclass
 class FinalModelEvaluationResult:
-    """Stores 5-fold unseen-hull metrics, regime errors, runtime, and proportional score."""
+    """Stores 5-fold unseen-hull metrics, regime errors, and proportional score."""
 
     curve_identifier: str
     model_name: str
@@ -67,7 +66,6 @@ class FinalModelEvaluationResult:
     mean_absolute_percentage_error_value: float
     interior_root_mean_squared_error: float
     tail_root_mean_squared_error: float
-    mean_fold_training_time_seconds: float
     rmse_points: float = 0.0
     mae_points: float = 0.0
     r_squared_points: float = 0.0
@@ -140,12 +138,6 @@ def evaluate_and_cache_optimal_model(
         "Curve 3": np.zeros(num_samples, dtype=float),
         "Curve 4": np.zeros(num_samples, dtype=float),
     }
-    fold_durations_by_curve: dict[str, list[float]] = {
-        "Curve 1": [],
-        "Curve 2": [],
-        "Curve 3": [],
-        "Curve 4": [],
-    }
     curve_two_fold_winners: list[str] = []
     curve_two_last_estimator: LogDetrendedResidualRegressor | None = None
 
@@ -169,9 +161,7 @@ def evaluate_and_cache_optimal_model(
 
             # Curve 1: Analytical Havelock Physics Model (100% Fr)
             curve_one_estimator = HavelockPhysicsModel(fit_in_log_space=True)
-            start_time = time.perf_counter()
             curve_one_estimator.fit(training_features, training_targets)
-            fold_durations_by_curve["Curve 1"].append(time.perf_counter() - start_time)
             oof_predictions_by_curve["Curve 1"][test_indices] = np.asarray(
                 curve_one_estimator.predict(validation_features), dtype=float
             )
@@ -179,7 +169,6 @@ def evaluate_and_cache_optimal_model(
             # Curve 2: Restricted Middle-Fr Detrended Residual Model (Extrapolation)
             train_interior_mask = interior_froude_mask.iloc[train_indices].to_numpy()
             restricted_train_indices = train_indices[train_interior_mask]
-            start_time = time.perf_counter()
             curve_two_estimator, curve_two_winner, _ = (
                 select_best_interior_detrended_model(
                     interior_features=feature_dataframe.iloc[restricted_train_indices],
@@ -189,7 +178,6 @@ def evaluate_and_cache_optimal_model(
                     ],
                 )
             )
-            fold_durations_by_curve["Curve 2"].append(time.perf_counter() - start_time)
             curve_two_fold_winners.append(curve_two_winner)
             curve_two_last_estimator = curve_two_estimator
             oof_predictions_by_curve["Curve 2"][test_indices] = np.asarray(
@@ -198,9 +186,7 @@ def evaluate_and_cache_optimal_model(
 
             # Curve 3: Cached Full-Fr Uninformed ML Winner (100% Fr)
             curve_three_estimator = clone(base_curve_three_estimator)
-            start_time = time.perf_counter()
             curve_three_estimator.fit(training_features, training_targets)
-            fold_durations_by_curve["Curve 3"].append(time.perf_counter() - start_time)
             oof_predictions_by_curve["Curve 3"][test_indices] = np.asarray(
                 curve_three_estimator.predict(validation_features), dtype=float
             )
@@ -209,9 +195,7 @@ def evaluate_and_cache_optimal_model(
             curve_four_estimator = PhysicsGuidedNeuralNetwork(
                 random_state=random_state + fold_index - 1
             )
-            start_time = time.perf_counter()
             curve_four_estimator.fit(training_features, training_targets)
-            fold_durations_by_curve["Curve 4"].append(time.perf_counter() - start_time)
             oof_predictions_by_curve["Curve 4"][test_indices] = np.asarray(
                 curve_four_estimator.predict(validation_features), dtype=float
             )
@@ -262,7 +246,6 @@ def evaluate_and_cache_optimal_model(
         estimator_config,
     ) in model_specifications:
         oof_predictions = oof_predictions_by_curve[curve_identifier]
-        mean_training_time = float(np.mean(fold_durations_by_curve[curve_identifier]))
 
         overall_rmse = float(root_mean_squared_error(target_array, oof_predictions))
         overall_mae = float(mean_absolute_error(target_array, oof_predictions))
@@ -295,7 +278,6 @@ def evaluate_and_cache_optimal_model(
                 mean_absolute_percentage_error_value=overall_mape,
                 interior_root_mean_squared_error=interior_rmse,
                 tail_root_mean_squared_error=tail_rmse,
-                mean_fold_training_time_seconds=mean_training_time,
             )
         )
 
@@ -349,7 +331,6 @@ def evaluate_and_cache_optimal_model(
             "rmse": FINAL_RMSE_SCORE_WEIGHT,
             "mae": FINAL_MAE_SCORE_WEIGHT,
             "r_squared": FINAL_R_SQUARED_SCORE_WEIGHT,
-            "time": 0.0,
         },
         "outer_splits": outer_splits,
         "random_state": random_state,
@@ -422,7 +403,7 @@ def print_optimal_model_comparison_table(
     print(
         f"\n--- Final 4-Curve Unseen-Hull Comparison (5-Fold GroupKFold | "
         f"Weights: RMSE {FINAL_RMSE_SCORE_WEIGHT:.1%}, MAE {FINAL_MAE_SCORE_WEIGHT:.1%}, "
-        f"R² {FINAL_R_SQUARED_SCORE_WEIGHT:.1%}, Time 0.0%) ---"
+        f"R² {FINAL_R_SQUARED_SCORE_WEIGHT:.1%}) ---"
     )
     for item in model_results:
         marker = "<-- OPTIMAL" if item.model_name == winning_model_name else ""
@@ -434,7 +415,6 @@ def print_optimal_model_comparison_table(
             f"MAE: {item.mean_absolute_error:6.3f} | "
             f"R²: {item.r_squared_value:6.3f} | "
             f"MAPE: {item.mean_absolute_percentage_error_value:6.2%} | "
-            f"Time: {item.mean_fold_training_time_seconds:6.4f}s | "
             f"Score: {item.total_score_percentage:6.2f}% {marker}"
         )
 
