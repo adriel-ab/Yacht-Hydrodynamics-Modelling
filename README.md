@@ -84,6 +84,7 @@ The workflow in `.github/workflows/pages.yml` regenerates the `pydoc` HTML refer
 
 ## Running & API Documentation
 
+```
 # Activate virtual environment
 .venv\Scripts\Activate.ps1
 
@@ -96,3 +97,4 @@ python src/optimal_figures.py
 # Generate pydoc HTML API documentation into docs/
 python -m pydoc -w src.data_loader src.extrapolation_regression src.figures src.full_regression src.model_selection src.optimal_figures src.optimal_model src.pgnn_model src.phys_equations src.phys_model
 Move-Item -Force src.*.html docs/
+```
