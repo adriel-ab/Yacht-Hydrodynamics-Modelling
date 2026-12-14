@@ -1,12 +1,18 @@
-"""Data ingestion and schema validation for the UCI Yacht Hydrodynamics dataset."""
+"""Data ingestion, local caching, and schema validation for UCI Yacht Hydrodynamics."""
 
 from pathlib import Path
+from urllib.request import urlopen
 
 import numpy as np
 import pandas as pd
-from ucimlrepo import fetch_ucirepo
 
-UCI_YACHT_HYDRODYNAMICS_ID = 243
+UCI_YACHT_DATA_URL = (
+    "https://archive.ics.uci.edu/ml/machine-learning-databases/"
+    "00243/yacht_hydrodynamics.data"
+)
+DEFAULT_CACHE_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "yacht_hydrodynamics.data"
+)
 
 EXPECTED_COLUMN_NAMES = [
     "longitudinal_center_of_buoyancy",
@@ -120,15 +126,20 @@ def _assign_deterministic_hull_groups(yacht_dataframe: pd.DataFrame) -> pd.DataF
 
 
 def load_yacht_hydrodynamics_data(
-    local_fallback_path: str | Path | None = None,
+    local_cache_path: str | Path | None = DEFAULT_CACHE_PATH,
+    dataset_url: str = UCI_YACHT_DATA_URL,
 ) -> pd.DataFrame:
-    """Fetch, validate, and annotate the UCI Yacht Hydrodynamics dataset.
+    """Load, cache, validate, and annotate the UCI Yacht Hydrodynamics dataset.
+
+    Reads from ``local_cache_path`` if present; otherwise downloads the raw
+    whitespace-delimited table from ``dataset_url`` and caches it locally.
 
     Parameters
     ----------
-    local_fallback_path : str or Path or None, optional
-        Optional path to a local whitespace-delimited ``yacht_hydrodynamics.data``
-        file used if the UCI repository API request fails.
+    local_cache_path : str or Path or None, optional
+        Path to cache the downloaded ``yacht_hydrodynamics.data`` file.
+    dataset_url : str, optional
+        Direct UCI archive URL for ``yacht_hydrodynamics.data``.
 
     Returns
     -------
@@ -136,26 +147,24 @@ def load_yacht_hydrodynamics_data(
         Validated 308-row dataframe containing the 6 input features, target
         ``residuary_resistance``, and integer ``hull_group_id``.
     """
-    try:
-        uci_dataset = fetch_ucirepo(id=UCI_YACHT_HYDRODYNAMICS_ID)
-        features_dataframe = uci_dataset.data.features.copy()
-        targets_dataframe = uci_dataset.data.targets.copy()
-        raw_dataframe = pd.concat([features_dataframe, targets_dataframe], axis=1)
-    except Exception as fetch_error:
-        if local_fallback_path is None:
-            raise RuntimeError(
-                "Failed to fetch UCI Yacht Hydrodynamics dataset and no "
-                "local_fallback_path was provided."
-            ) from fetch_error
+    cache_file = Path(local_cache_path) if local_cache_path is not None else None
 
-        fallback_file = Path(local_fallback_path)
-        if not fallback_file.exists():
-            raise FileNotFoundError(
-                f"Fallback dataset file not found at: {fallback_file}"
-            ) from fetch_error
+    if cache_file is not None and cache_file.exists():
+        raw_dataframe = pd.read_csv(
+            cache_file,
+            sep=r"\s+",
+            header=None,
+        ).dropna(how="all")
+    else:
+        with urlopen(dataset_url, timeout=30) as response:
+            raw_text = response.read().decode("utf-8")
+
+        if cache_file is not None:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(raw_text, encoding="utf-8")
 
         raw_dataframe = pd.read_csv(
-            fallback_file,
+            dataset_url if cache_file is None else cache_file,
             sep=r"\s+",
             header=None,
         ).dropna(how="all")
@@ -226,3 +235,18 @@ def extract_features_and_target(
     feature_dataframe = yacht_dataframe[feature_columns].copy()
     target_series = yacht_dataframe[TARGET_COLUMN].copy()
     hull_group_series = yacht_dataframe[HULL_GROUP_COLUMN].copy()
+    return feature_dataframe, target_series, hull_group_series
+
+
+if __name__ == "__main__":
+    loaded_dataframe = load_yacht_hydrodynamics_data()
+    unique_froude_steps = np.sort(loaded_dataframe["froude_number"].unique())
+    central_slice_mask = get_interior_froude_mask(loaded_dataframe)
+
+    print(f"Loaded shape: {loaded_dataframe.shape}")
+    print(f"Unique hull groups: {loaded_dataframe[HULL_GROUP_COLUMN].nunique()}")
+    print(f"Discrete Froude steps ({len(unique_froude_steps)}): {unique_froude_steps}")
+    print(
+        f"Interior Froude slice rows: {central_slice_mask.sum()} / {len(loaded_dataframe)} "
+        f"({central_slice_mask.mean():.1%})"
+    )
