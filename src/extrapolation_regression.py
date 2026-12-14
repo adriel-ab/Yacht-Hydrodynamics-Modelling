@@ -19,19 +19,10 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.data_loader import (  # noqa: E402
-    EXPECTED_COLUMN_NAMES,
-    HULL_GROUP_COLUMN,
-    TARGET_COLUMN,
     extract_features_and_target,
     get_interior_froude_mask,
     load_yacht_hydrodynamics_data,
 )
-from src.figures import (  # noqa: E402
-    DEFAULT_FIGURES_DIRECTORY,
-    build_froude_sweep_dataframe,
-    plot_unseen_hull_resistance_comparison,
-)
-from src.phys_model import HavelockPhysicsModel  # noqa: E402
 
 ResidualLearnerType = Literal["svr", "dtr", "mlp"]
 
@@ -126,7 +117,9 @@ class LogDetrendedResidualRegressor(BaseEstimator, RegressorMixin):
         target_array = np.asarray(target_values, dtype=float)
 
         if np.any(target_array <= 0.0):
-            raise ValueError("Target residuary resistance values must be strictly positive.")
+            raise ValueError(
+                "Target residuary resistance values must be strictly positive."
+            )
 
         log_target_values = np.log(target_array)
 
@@ -215,20 +208,21 @@ def select_best_interior_detrended_model(
 
     for candidate_name, candidate_estimator in candidate_models.items():
         fold_errors: list[float] = []
-        for inner_train_idx, inner_val_idx in inner_group_kfold.split(
+        for inner_train_indices, inner_validation_indices in inner_group_kfold.split(
             interior_features, interior_targets, interior_hull_groups
         ):
             fold_model = clone(candidate_estimator)
             fold_model.fit(
-                interior_features.iloc[inner_train_idx],
-                interior_targets.iloc[inner_train_idx],
+                interior_features.iloc[inner_train_indices],
+                interior_targets.iloc[inner_train_indices],
             )
             validation_predictions = fold_model.predict(
-                interior_features.iloc[inner_val_idx]
+                interior_features.iloc[inner_validation_indices]
             )
             fold_errors.append(
                 root_mean_squared_error(
-                    interior_targets.iloc[inner_val_idx], validation_predictions
+                    interior_targets.iloc[inner_validation_indices],
+                    validation_predictions,
                 )
             )
         candidate_rmse_scores[candidate_name] = float(np.mean(fold_errors))
@@ -321,46 +315,4 @@ if __name__ == "__main__":
     print(
         f"Extrapolated Tails   -> RMSE: {np.mean(tail_rmse_list):.4f} | "
         f"MAPE: {np.mean(tail_mape_list):.2%}"
-    )
-
-    # Preview Curve 1 vs. Curve 2 together on Fold 0's held-out test hull
-    first_train_idx, first_test_idx = next(
-        outer_group_kfold.split(feature_dataframe, target_series, hull_group_series)
-    )
-    first_train_interior_idx = first_train_idx[
-        interior_froude_mask.iloc[first_train_idx].to_numpy()
-    ]
-
-    curve_one_preview = HavelockPhysicsModel(fit_in_log_space=True).fit(
-        feature_dataframe.iloc[first_train_idx],
-        target_series.iloc[first_train_idx],
-    )
-    curve_two_preview, preview_winner_name, _ = select_best_interior_detrended_model(
-        interior_features=feature_dataframe.iloc[first_train_interior_idx],
-        interior_targets=target_series.iloc[first_train_interior_idx],
-        interior_hull_groups=hull_group_series.iloc[first_train_interior_idx],
-    )
-
-    held_out_dataframe = yacht_dataframe.iloc[first_test_idx]
-    selected_hull_id = int(held_out_dataframe[HULL_GROUP_COLUMN].iloc[0])
-    single_hull_dataframe = held_out_dataframe[
-        held_out_dataframe[HULL_GROUP_COLUMN] == selected_hull_id
-    ].copy()
-
-    froude_sweep = build_froude_sweep_dataframe(single_hull_dataframe.iloc[0])
-    preview_output_path = DEFAULT_FIGURES_DIRECTORY / "resistance_comparison_curves1_2.png"
-
-    plot_unseen_hull_resistance_comparison(
-        held_out_hull_dataframe=single_hull_dataframe,
-        froude_sweep_dataframe=froude_sweep,
-        curve_predictions={
-            "Curve 1: Havelock Physics Model (100% Fr)": curve_one_preview.predict(
-                froude_sweep
-            ),
-            f"Curve 2: {preview_winner_name} (Middle Fr)": curve_two_preview.predict(
-                froude_sweep
-            ),
-        },
-        output_path=preview_output_path,
-        show_plot=True,
     )

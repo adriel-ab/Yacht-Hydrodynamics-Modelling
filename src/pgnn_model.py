@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from sklearn.base import BaseEstimator, RegressorMixin, clone
+from sklearn.base import BaseEstimator, RegressorMixin
 from sklearn.metrics import mean_absolute_percentage_error, root_mean_squared_error
 from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
@@ -15,24 +15,12 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.data_loader import (  # noqa: E402
+    EXPECTED_COLUMN_NAMES,
     HULL_GEOMETRY_COLUMNS,
     HULL_GROUP_COLUMN,
-    TARGET_COLUMN,
     extract_features_and_target,
     get_interior_froude_mask,
     load_yacht_hydrodynamics_data,
-)
-from src.extrapolation_regression import (  # noqa: E402
-    select_best_interior_detrended_model,
-)
-from src.figures import (  # noqa: E402
-    DEFAULT_FIGURES_DIRECTORY,
-    build_froude_sweep_dataframe,
-    plot_unseen_hull_resistance_comparison,
-)
-from src.model_selection import (  # noqa: E402
-    load_selected_model_metadata,
-    selected_model,
 )
 from src.phys_equations import (  # noqa: E402
     evaluate_havelock_from_features,
@@ -132,14 +120,7 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
         froude_step_delta: float = 0.005,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Generate Froude collocation grids for monotonicity and boundary physics loss."""
-        feature_columns = [
-            "longitudinal_center_of_buoyancy",
-            "prismatic_coefficient",
-            "length_displacement_ratio",
-            "beam_draught_ratio",
-            "length_beam_ratio",
-            "froude_number",
-        ]
+        feature_columns = EXPECTED_COLUMN_NAMES[:-1]
         if isinstance(training_features, pd.DataFrame):
             training_df = training_features[feature_columns].copy()
         else:
@@ -147,7 +128,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
 
         unique_training_hulls = training_df[HULL_GEOMETRY_COLUMNS].drop_duplicates()
 
-        # 1. Monotonicity collocation pairs across the full Froude domain
         collocation_froude_grid = np.linspace(0.125, 0.445, 24)
         lower_rows: list[np.ndarray] = []
         upper_rows: list[np.ndarray] = []
@@ -180,7 +160,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
         )
         physics_prior_diff = upper_log_prior - lower_log_prior
 
-        # 2. Boundary anchor collocation points at low speed & wave-barrier wall
         boundary_froude_grid = np.array([0.125, 0.425, 0.450], dtype=float)
         boundary_rows: list[np.ndarray] = []
         for hull_values in unique_training_hulls.to_numpy(dtype=float):
@@ -321,11 +300,9 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
                 "Target residuary resistance values must be strictly positive."
             )
 
-        # Stage 1: Fit analytical Havelock wave-resistance model strictly on training data
         self.physics_backbone_ = HavelockPhysicsModel(fit_in_log_space=True)
         self.physics_backbone_.fit(feature_matrix, target_array)
 
-        # Stage 2: Build physics-enriched features and standardize
         augmented_features, log_physics_prior = self._build_physics_augmented_features(
             feature_matrix
         )
@@ -343,7 +320,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
         ) = self._build_physics_collocation_sets(feature_matrix)
         froude_step_delta = float(step_delta_array[0])
 
-        # Stage 3: Initialize network weights (Xavier/Glorot for tanh) and optimize composite loss
         rng = np.random.default_rng(self.random_state)
         input_dimension = scaled_training_inputs.shape[1]
         first_hidden_width, second_hidden_width = self.hidden_layer_sizes
@@ -390,7 +366,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
                 bias_three,
             ) = self._unpack_weights(parameter_vector, input_dimension)
 
-            # Term 1: Empirical log-space residual MSE
             hidden_one, hidden_two, predicted_residual = self._forward_pass(
                 scaled_training_inputs,
                 weights_one,
@@ -411,7 +386,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
                 weights_three,
             )
 
-            # Term 2: Hydrodynamic monotonicity penalty (d(ln R_R) / dFr >= 0)
             if self.monotonicity_penalty_weight > 0.0:
                 h1_low, h2_low, res_low = self._forward_pass(
                     scaled_lower_collocation,
@@ -465,7 +439,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
             else:
                 monotonicity_loss = 0.0
 
-            # Term 3: Wave-barrier boundary anchor penalty
             if self.boundary_anchor_weight > 0.0:
                 h1_bnd, h2_bnd, res_bnd = self._forward_pass(
                     scaled_boundary_collocation,
@@ -490,7 +463,6 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
             else:
                 boundary_loss = 0.0
 
-            # Term 4: L2 weight regularization
             l2_loss = float(
                 self.l2_regularization
                 * (
@@ -578,14 +550,28 @@ class PhysicsGuidedNeuralNetwork(BaseEstimator, RegressorMixin):
 def count_monotonicity_violations(
     estimator: BaseEstimator,
     test_hull_dataframe: pd.DataFrame,
+    num_grid_points: int = 80,
 ) -> int:
     """Count held-out hulls where predicted resistance decreases as Fr increases."""
+    feature_columns = EXPECTED_COLUMN_NAMES[:-1]
+    froude_grid = np.linspace(0.125, 0.450, num_grid_points)
     violation_count = 0
+
     for _, hull_rows in test_hull_dataframe.groupby(HULL_GROUP_COLUMN):
-        froude_sweep = build_froude_sweep_dataframe(hull_rows.iloc[0], num_grid_points=80)
-        sweep_predictions = estimator.predict(froude_sweep)
+        reference_row = hull_rows.iloc[0]
+        sweep_data = {
+            geometry_column: np.full(
+                num_grid_points, float(reference_row[geometry_column]), dtype=float
+            )
+            for geometry_column in HULL_GEOMETRY_COLUMNS
+        }
+        sweep_data["froude_number"] = froude_grid
+        froude_sweep_df = pd.DataFrame(sweep_data)[feature_columns]
+
+        sweep_predictions = estimator.predict(froude_sweep_df)
         if np.any(np.diff(sweep_predictions) < -1e-6):
             violation_count += 1
+
     return violation_count
 
 
@@ -596,13 +582,8 @@ if __name__ == "__main__":
     )
     interior_froude_mask = get_interior_froude_mask(yacht_dataframe)
 
-    cached_metadata = load_selected_model_metadata(auto_run_if_missing=True)
-    curve_three_winner_name = cached_metadata["winning_model_family"]
-    base_curve_three_model = selected_model()
-
     outer_group_kfold = GroupKFold(n_splits=5)
 
-    # Track 5-fold metrics for Curve 4 (Full 100% Fr) and Curve 4 Extrapolation (Middle Fr)
     pgnn_full_overall_rmse: list[float] = []
     pgnn_full_overall_mape: list[float] = []
     pgnn_full_interior_rmse: list[float] = []
@@ -632,7 +613,6 @@ if __name__ == "__main__":
         test_interior_mask = interior_froude_mask.iloc[test_indices].to_numpy()
         test_tail_mask = ~test_interior_mask
 
-        # 1. Curve 4: Full-100% Fr Physics-Guided Neural Network
         pgnn_full_model = PhysicsGuidedNeuralNetwork(random_state=42 + fold_index)
         pgnn_full_model.fit(train_features, train_targets)
         full_predictions = pgnn_full_model.predict(test_features)
@@ -673,7 +653,6 @@ if __name__ == "__main__":
             )
         )
 
-        # 2. Bonus Diagnostic: Curve 4 PgNN trained strictly on Middle-Fr slice (Curve 2 regime)
         train_interior_mask = interior_froude_mask.iloc[train_indices].to_numpy()
         restricted_train_indices = train_indices[train_interior_mask]
 
@@ -733,59 +712,4 @@ if __name__ == "__main__":
         f"(MAPE: {np.mean(pgnn_extrap_overall_mape):.2%}) | "
         f"Tail RMSE: {np.mean(pgnn_extrap_tail_rmse):.4f} "
         f"(MAPE: {np.mean(pgnn_extrap_tail_mape):.2%})"
-    )
-
-    # Generate the final 4-Curve comparison figure on Fold 0's held-out test hull
-    first_train_indices, first_test_indices = next(
-        outer_group_kfold.split(feature_dataframe, target_series, hull_group_series)
-    )
-    first_train_interior_indices = first_train_indices[
-        interior_froude_mask.iloc[first_train_indices].to_numpy()
-    ]
-
-    curve_one_model = HavelockPhysicsModel(fit_in_log_space=True).fit(
-        feature_dataframe.iloc[first_train_indices],
-        target_series.iloc[first_train_indices],
-    )
-    curve_two_model, curve_two_winner, _ = select_best_interior_detrended_model(
-        interior_features=feature_dataframe.iloc[first_train_interior_indices],
-        interior_targets=target_series.iloc[first_train_interior_indices],
-        interior_hull_groups=hull_group_series.iloc[first_train_interior_indices],
-    )
-    curve_three_model = clone(base_curve_three_model).fit(
-        feature_dataframe.iloc[first_train_indices],
-        target_series.iloc[first_train_indices],
-    )
-    curve_four_model = PhysicsGuidedNeuralNetwork(random_state=42).fit(
-        feature_dataframe.iloc[first_train_indices],
-        target_series.iloc[first_train_indices],
-    )
-
-    held_out_dataframe = yacht_dataframe.iloc[first_test_indices]
-    selected_hull_id = int(held_out_dataframe[HULL_GROUP_COLUMN].iloc[0])
-    single_hull_dataframe = held_out_dataframe[
-        held_out_dataframe[HULL_GROUP_COLUMN] == selected_hull_id
-    ].copy()
-
-    froude_sweep = build_froude_sweep_dataframe(single_hull_dataframe.iloc[0])
-
-    plot_unseen_hull_resistance_comparison(
-        held_out_hull_dataframe=single_hull_dataframe,
-        froude_sweep_dataframe=froude_sweep,
-        curve_predictions={
-            "Curve 1: Havelock Physics Model (100% Fr)": curve_one_model.predict(
-                froude_sweep
-            ),
-            f"Curve 2: {curve_two_winner} (Middle Fr)": curve_two_model.predict(
-                froude_sweep
-            ),
-            f"Curve 3: {curve_three_winner_name} (100% Fr)": curve_three_model.predict(
-                froude_sweep
-            ),
-            "Curve 4: Physics-Guided Neural Network (100% Fr)": curve_four_model.predict(
-                froude_sweep
-            ),
-        },
-        output_path=DEFAULT_FIGURES_DIRECTORY / "resistance_comparison_all_4_curves.png",
-        show_plot=True,
     )
