@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Python: module src.data_loader</title>
+</head><body>
+
+<table class="heading">
+<tr class="heading-text decor">
+<td class="title">&nbsp;<br><strong class="title"><a href="src.html" class="white">src</a>.data_loader</strong></td>
+<td class="extra"><a href=".">index</a><br><a href="file:c%3A%5Cusers%5Ctirpi%5Cdesktop%5Cpy%5Cyacht-hydrodynamics-modelling%5Csrc%5Cdata_loader.py">c:\users\tirpi\desktop\py\yacht-hydrodynamics-modelling\src\data_loader.py</a></td></tr></table>
+    <p><span class="code">Data&nbsp;ingestion,&nbsp;local&nbsp;caching,&nbsp;and&nbsp;schema&nbsp;validation&nbsp;for&nbsp;UCI&nbsp;Yacht&nbsp;Hydrodynamics.</span></p>
+<p>
+<table class="section">
+<tr class="decor pkg-content-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Modules</strong></td></tr>
+    
+<tr><td class="decor pkg-content-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><table><tr><td class="multicolumn"><a href="numpy.html">numpy</a><br>
+</td><td class="multicolumn"><a href="pandas.html">pandas</a><br>
+</td><td class="multicolumn"></td><td class="multicolumn"></td></tr></table></td></tr></table><p>
+<table class="section">
+<tr class="decor functions-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Functions</strong></td></tr>
+    
+<tr><td class="decor functions-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><dl><dt><a name="-extract_features_and_target"><strong>extract_features_and_target</strong></a>(yacht_dataframe: pd.DataFrame) -&gt; tuple[pd.DataFrame, pd.Series, pd.Series]</dt><dd><span class="code">Split&nbsp;the&nbsp;annotated&nbsp;dataframe&nbsp;into&nbsp;features,&nbsp;target,&nbsp;and&nbsp;hull&nbsp;group&nbsp;IDs.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+yacht_dataframe&nbsp;:&nbsp;pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Annotated&nbsp;dataframe&nbsp;returned&nbsp;by&nbsp;``load_yacht_hydrodynamics_data``.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+tuple[pd.DataFrame,&nbsp;pd.Series,&nbsp;pd.Series]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;``(feature_dataframe,&nbsp;target_series,&nbsp;hull_group_series)``&nbsp;ready&nbsp;for<br>
+&nbsp;&nbsp;&nbsp;&nbsp;cross-validation&nbsp;and&nbsp;model&nbsp;training.</span></dd></dl>
+ <dl><dt><a name="-get_interior_froude_mask"><strong>get_interior_froude_mask</strong></a>(
+    yacht_dataframe: pd.DataFrame,
+    lower_froude_bound: float = 0.2,
+    upper_froude_bound: float = 0.375,
+    tolerance: float = 1e-06
+) -&gt; pd.Series</dt><dd><span class="code">Create&nbsp;a&nbsp;boolean&nbsp;mask&nbsp;selecting&nbsp;the&nbsp;central&nbsp;Froude-number&nbsp;training&nbsp;slice.<br>
+&nbsp;<br>
+The&nbsp;default&nbsp;interval&nbsp;``[0.200,&nbsp;0.375]``&nbsp;selects&nbsp;the&nbsp;middle&nbsp;8&nbsp;of&nbsp;the&nbsp;14<br>
+discrete&nbsp;Froude&nbsp;steps&nbsp;(57.1%&nbsp;of&nbsp;velocity&nbsp;runs&nbsp;per&nbsp;hull),&nbsp;leaving&nbsp;3&nbsp;low-speed<br>
+steps&nbsp;and&nbsp;3&nbsp;high-speed&nbsp;wave-barrier&nbsp;steps&nbsp;for&nbsp;tail&nbsp;extrapolation&nbsp;testing.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+yacht_dataframe&nbsp;:&nbsp;pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Validated&nbsp;yacht&nbsp;hydrodynamics&nbsp;dataframe.<br>
+lower_froude_bound&nbsp;:&nbsp;float,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Minimum&nbsp;Froude&nbsp;number&nbsp;included&nbsp;in&nbsp;the&nbsp;interior&nbsp;training&nbsp;window.<br>
+upper_froude_bound&nbsp;:&nbsp;float,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Maximum&nbsp;Froude&nbsp;number&nbsp;included&nbsp;in&nbsp;the&nbsp;interior&nbsp;training&nbsp;window.<br>
+tolerance&nbsp;:&nbsp;float,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Floating-point&nbsp;comparison&nbsp;tolerance&nbsp;for&nbsp;boundary&nbsp;steps.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+pd.Series<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Boolean&nbsp;mask&nbsp;aligned&nbsp;with&nbsp;``yacht_dataframe.index``.</span></dd></dl>
+ <dl><dt><a name="-load_yacht_hydrodynamics_data"><strong>load_yacht_hydrodynamics_data</strong></a>(
+    local_cache_path: str | Path | None = WindowsPath('C:/Users/tirpi/Desktop/py/Yacht-Hydrodynamics-Modelling/data/yacht_hydrodynamics.data'),
+    dataset_url: str = 'https://archive.ics.uci.edu/ml/machine-learning-databases/00243/yacht_hydrodynamics.data'
+) -&gt; pd.DataFrame</dt><dd><span class="code">Load,&nbsp;cache,&nbsp;validate,&nbsp;and&nbsp;annotate&nbsp;the&nbsp;UCI&nbsp;Yacht&nbsp;Hydrodynamics&nbsp;dataset.<br>
+&nbsp;<br>
+Reads&nbsp;from&nbsp;``local_cache_path``&nbsp;if&nbsp;present;&nbsp;otherwise&nbsp;downloads&nbsp;the&nbsp;raw<br>
+whitespace-delimited&nbsp;table&nbsp;from&nbsp;``dataset_url``&nbsp;and&nbsp;caches&nbsp;it&nbsp;locally.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+local_cache_path&nbsp;:&nbsp;str&nbsp;or&nbsp;Path&nbsp;or&nbsp;None,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Path&nbsp;to&nbsp;cache&nbsp;the&nbsp;downloaded&nbsp;``yacht_hydrodynamics.data``&nbsp;file.<br>
+dataset_url&nbsp;:&nbsp;str,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Direct&nbsp;UCI&nbsp;archive&nbsp;URL&nbsp;for&nbsp;``yacht_hydrodynamics.data``.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Validated&nbsp;308-row&nbsp;dataframe&nbsp;containing&nbsp;the&nbsp;6&nbsp;input&nbsp;features,&nbsp;target<br>
+&nbsp;&nbsp;&nbsp;&nbsp;``residuary_resistance``,&nbsp;and&nbsp;integer&nbsp;``hull_group_id``.</span></dd></dl>
+ <dl><dt><a name="-validate_yacht_dataset"><strong>validate_yacht_dataset</strong></a>(yacht_dataframe: pd.DataFrame) -&gt; None</dt><dd><span class="code">Validate&nbsp;structural,&nbsp;numerical,&nbsp;and&nbsp;physical&nbsp;invariants&nbsp;of&nbsp;the&nbsp;dataset.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+yacht_dataframe&nbsp;:&nbsp;pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Combined&nbsp;feature&nbsp;and&nbsp;target&nbsp;dataframe&nbsp;prior&nbsp;to&nbsp;hull&nbsp;group&nbsp;assignment.<br>
+&nbsp;<br>
+Raises<br>
+------<br>
+ValueError<br>
+&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;column&nbsp;names,&nbsp;dimensions,&nbsp;missing&nbsp;values,&nbsp;physical&nbsp;bounds,&nbsp;or&nbsp;the<br>
+&nbsp;&nbsp;&nbsp;&nbsp;22-hull&nbsp;by&nbsp;14-Froude-number&nbsp;experimental&nbsp;matrix&nbsp;fail&nbsp;validation.</span></dd></dl>
+</td></tr></table><p>
+<table class="section">
+<tr class="decor data-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Data</strong></td></tr>
+    
+<tr><td class="decor data-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><strong>DEFAULT_CACHE_PATH</strong> = WindowsPath('C:/Users/tirpi/Desktop/py/Yacht-Hydrodynamics-Modelling/data/yacht_hydrodynamics.data')<br>
+<strong>EXPECTED_COLUMN_NAMES</strong> = ['longitudinal_center_of_buoyancy', 'prismatic_coefficient', 'length_displacement_ratio', 'beam_draught_ratio', 'length_beam_ratio', 'froude_number', 'residuary_resistance']<br>
+<strong>EXPECTED_ROW_COUNT</strong> = 308<br>
+<strong>EXPECTED_RUNS_PER_HULL</strong> = 14<br>
+<strong>EXPECTED_UNIQUE_HULL_COUNT</strong> = 22<br>
+<strong>HULL_GEOMETRY_COLUMNS</strong> = ['longitudinal_center_of_buoyancy', 'prismatic_coefficient', 'length_displacement_ratio', 'beam_draught_ratio', 'length_beam_ratio']<br>
+<strong>HULL_GROUP_COLUMN</strong> = 'hull_group_id'<br>
+<strong>TARGET_COLUMN</strong> = 'residuary_resistance'<br>
+<strong>UCI_YACHT_DATA_URL</strong> = 'https://archive.ics.uci.edu/ml/machine-learning-databases/00243/yacht_hydrodynamics.data'</td></tr></table>
+</body></html>

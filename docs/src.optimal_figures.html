@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Python: module src.optimal_figures</title>
+</head><body>
+
+<table class="heading">
+<tr class="heading-text decor">
+<td class="title">&nbsp;<br><strong class="title"><a href="src.html" class="white">src</a>.optimal_figures</strong></td>
+<td class="extra"><a href=".">index</a><br><a href="file:c%3A%5Cusers%5Ctirpi%5Cdesktop%5Cpy%5Cyacht-hydrodynamics-modelling%5Csrc%5Coptimal_figures.py">c:\users\tirpi\desktop\py\yacht-hydrodynamics-modelling\src\optimal_figures.py</a></td></tr></table>
+    <p><span class="code">Standalone&nbsp;visualization&nbsp;comparing&nbsp;the&nbsp;cached&nbsp;optimal&nbsp;model&nbsp;against&nbsp;unseen&nbsp;hull&nbsp;data.</span></p>
+<p>
+<table class="section">
+<tr class="decor pkg-content-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Modules</strong></td></tr>
+    
+<tr><td class="decor pkg-content-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><table><tr><td class="multicolumn"><a href="numpy.html">numpy</a><br>
+</td><td class="multicolumn"><a href="pandas.html">pandas</a><br>
+</td><td class="multicolumn"><a href="matplotlib.pyplot.html">matplotlib.pyplot</a><br>
+</td><td class="multicolumn"><a href="sys.html">sys</a><br>
+</td></tr></table></td></tr></table><p>
+<table class="section">
+<tr class="decor functions-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Functions</strong></td></tr>
+    
+<tr><td class="decor functions-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><dl><dt><a name="-optimal_figure"><strong>optimal_figure</strong></a>(
+    output_path: str | Path | None = WindowsPath('C:/Users/tirpi/Desktop/py/Yacht-Hydrodynamics-Modelling/figures/optimal_figure.png'),
+    show_plot: bool = True
+) -&gt; plt.Figure</dt><dd><span class="code">Load&nbsp;the&nbsp;cached&nbsp;optimal&nbsp;model,&nbsp;fit&nbsp;on&nbsp;Fold&nbsp;0&nbsp;training&nbsp;hulls,&nbsp;and&nbsp;plot&nbsp;vs.&nbsp;unseen&nbsp;hull.</span></dd></dl>
+ <dl><dt><a name="-plot_optimal_model_unseen_hull"><strong>plot_optimal_model_unseen_hull</strong></a>(
+    held_out_hull_dataframe: pd.DataFrame,
+    froude_sweep_dataframe: pd.DataFrame,
+    optimal_predictions: np.ndarray,
+    optimal_model_name: str,
+    output_path: str | Path | None = None,
+    show_plot: bool = False
+) -&gt; plt.Figure</dt><dd><span class="code">Plot&nbsp;ONLY&nbsp;the&nbsp;cached&nbsp;optimal&nbsp;model&nbsp;against&nbsp;unseen&nbsp;experimental&nbsp;tow-tank&nbsp;data.</span></dd></dl>
+</td></tr></table><p>
+<table class="section">
+<tr class="decor data-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Data</strong></td></tr>
+    
+<tr><td class="decor data-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><strong>DEFAULT_FIGURES_DIRECTORY</strong> = WindowsPath('C:/Users/tirpi/Desktop/py/Yacht-Hydrodynamics-Modelling/figures')<br>
+<strong>HULL_GROUP_COLUMN</strong> = 'hull_group_id'<br>
+<strong>TARGET_COLUMN</strong> = 'residuary_resistance'</td></tr></table>
+</body></html>

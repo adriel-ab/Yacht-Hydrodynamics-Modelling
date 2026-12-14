@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Python: module src.figures</title>
+</head><body>
+
+<table class="heading">
+<tr class="heading-text decor">
+<td class="title">&nbsp;<br><strong class="title"><a href="src.html" class="white">src</a>.figures</strong></td>
+<td class="extra"><a href=".">index</a><br><a href="file:c%3A%5Cusers%5Ctirpi%5Cdesktop%5Cpy%5Cyacht-hydrodynamics-modelling%5Csrc%5Cfigures.py">c:\users\tirpi\desktop\py\yacht-hydrodynamics-modelling\src\figures.py</a></td></tr></table>
+    <p><span class="code">Centralized&nbsp;figure&nbsp;generation&nbsp;for&nbsp;all&nbsp;four&nbsp;yacht&nbsp;hydrodynamics&nbsp;resistance&nbsp;curves.</span></p>
+<p>
+<table class="section">
+<tr class="decor pkg-content-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Modules</strong></td></tr>
+    
+<tr><td class="decor pkg-content-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><table><tr><td class="multicolumn"><a href="numpy.html">numpy</a><br>
+</td><td class="multicolumn"><a href="pandas.html">pandas</a><br>
+</td><td class="multicolumn"><a href="matplotlib.pyplot.html">matplotlib.pyplot</a><br>
+</td><td class="multicolumn"><a href="sys.html">sys</a><br>
+</td></tr></table></td></tr></table><p>
+<table class="section">
+<tr class="decor functions-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Functions</strong></td></tr>
+    
+<tr><td class="decor functions-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><dl><dt><a name="-build_froude_sweep_dataframe"><strong>build_froude_sweep_dataframe</strong></a>(
+    reference_hull_row: pd.Series,
+    froude_min: float = 0.125,
+    froude_max: float = 0.45,
+    num_grid_points: int = 200
+) -&gt; pd.DataFrame</dt><dd><span class="code">Create&nbsp;a&nbsp;dense&nbsp;Froude-number&nbsp;feature&nbsp;grid&nbsp;for&nbsp;a&nbsp;single&nbsp;fixed&nbsp;yacht&nbsp;hull.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+reference_hull_row&nbsp;:&nbsp;pd.Series<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Single&nbsp;row&nbsp;containing&nbsp;the&nbsp;5&nbsp;static&nbsp;hull&nbsp;geometry&nbsp;parameters.<br>
+froude_min&nbsp;:&nbsp;float,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Lower&nbsp;bound&nbsp;of&nbsp;the&nbsp;Froude&nbsp;sweep.<br>
+froude_max&nbsp;:&nbsp;float,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Upper&nbsp;bound&nbsp;of&nbsp;the&nbsp;Froude&nbsp;sweep.<br>
+num_grid_points&nbsp;:&nbsp;int,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Number&nbsp;of&nbsp;evenly&nbsp;spaced&nbsp;Froude&nbsp;evaluation&nbsp;points.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Feature&nbsp;dataframe&nbsp;with&nbsp;``num_grid_points``&nbsp;rows&nbsp;and&nbsp;the&nbsp;6&nbsp;model&nbsp;input<br>
+&nbsp;&nbsp;&nbsp;&nbsp;columns&nbsp;ordered&nbsp;to&nbsp;match&nbsp;``EXPECTED_COLUMN_NAMES[:-1]``.</span></dd></dl>
+ <dl><dt><a name="-plot_curve_three_parity_grid"><strong>plot_curve_three_parity_grid</strong></a>(
+    actual_targets: np.ndarray,
+    family_records: list[dict[str, Any]],
+    winning_family_name: str,
+    output_path: str | Path | None = None,
+    show_plot: bool = False
+) -&gt; plt.Figure</dt><dd><span class="code">Plot&nbsp;a&nbsp;2x4&nbsp;Actual&nbsp;vs.&nbsp;Predicted&nbsp;parity&nbsp;grid&nbsp;highlighting&nbsp;the&nbsp;winning&nbsp;Curve&nbsp;3&nbsp;model.</span></dd></dl>
+ <dl><dt><a name="-plot_optimal_model_parity_grid"><strong>plot_optimal_model_parity_grid</strong></a>(
+    actual_targets: np.ndarray,
+    model_records: list[dict[str, Any]],
+    winning_model_name: str,
+    output_path: str | Path | None = None,
+    show_plot: bool = False
+) -&gt; plt.Figure</dt><dd><span class="code">Plot&nbsp;a&nbsp;2x2&nbsp;Actual&nbsp;vs.&nbsp;Predicted&nbsp;parity&nbsp;grid&nbsp;across&nbsp;Curves&nbsp;1–4&nbsp;from&nbsp;optimal_model.json.</span></dd></dl>
+ <dl><dt><a name="-plot_unseen_hull_resistance_comparison"><strong>plot_unseen_hull_resistance_comparison</strong></a>(
+    held_out_hull_dataframe: pd.DataFrame,
+    froude_sweep_dataframe: pd.DataFrame,
+    curve_predictions: dict[str, np.ndarray],
+    interior_froude_bounds: tuple[float, float] = (0.2, 0.375),
+    output_path: str | Path | None = None,
+    show_plot: bool = False
+) -&gt; plt.Figure</dt><dd><span class="code">Plot&nbsp;predicted&nbsp;resistance&nbsp;curves&nbsp;against&nbsp;experimental&nbsp;tow-tank&nbsp;data&nbsp;for&nbsp;one&nbsp;unseen&nbsp;hull.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+held_out_hull_dataframe&nbsp;:&nbsp;pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;The&nbsp;14&nbsp;experimental&nbsp;tow-tank&nbsp;rows&nbsp;for&nbsp;the&nbsp;held-out&nbsp;test&nbsp;hull.<br>
+froude_sweep_dataframe&nbsp;:&nbsp;pd.DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Dense&nbsp;Froude&nbsp;grid&nbsp;generated&nbsp;for&nbsp;the&nbsp;same&nbsp;held-out&nbsp;hull&nbsp;geometry.<br>
+curve_predictions&nbsp;:&nbsp;dict[str,&nbsp;np.ndarray]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Mapping&nbsp;from&nbsp;display&nbsp;label&nbsp;to&nbsp;predicted&nbsp;residuary&nbsp;resistance&nbsp;values<br>
+&nbsp;&nbsp;&nbsp;&nbsp;evaluated&nbsp;on&nbsp;``froude_sweep_dataframe``.<br>
+interior_froude_bounds&nbsp;:&nbsp;tuple[float,&nbsp;float],&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Lower&nbsp;and&nbsp;upper&nbsp;Froude&nbsp;bounds&nbsp;shaded&nbsp;to&nbsp;denote&nbsp;Curve&nbsp;2's&nbsp;training&nbsp;window.<br>
+output_path&nbsp;:&nbsp;str&nbsp;or&nbsp;Path&nbsp;or&nbsp;None,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;File&nbsp;path&nbsp;where&nbsp;the&nbsp;figure&nbsp;PNG&nbsp;will&nbsp;be&nbsp;saved&nbsp;if&nbsp;provided.<br>
+show_plot&nbsp;:&nbsp;bool,&nbsp;optional<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Whether&nbsp;to&nbsp;display&nbsp;the&nbsp;interactive&nbsp;Matplotlib&nbsp;window&nbsp;immediately.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+plt.Figure<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Configured&nbsp;Matplotlib&nbsp;figure&nbsp;instance.</span></dd></dl>
+</td></tr></table><p>
+<table class="section">
+<tr class="decor data-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Data</strong></td></tr>
+    
+<tr><td class="decor data-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><strong>DEFAULT_FIGURES_DIRECTORY</strong> = WindowsPath('C:/Users/tirpi/Desktop/py/Yacht-Hydrodynamics-Modelling/figures')<br>
+<strong>EXPECTED_COLUMN_NAMES</strong> = ['longitudinal_center_of_buoyancy', 'prismatic_coefficient', 'length_displacement_ratio', 'beam_draught_ratio', 'length_beam_ratio', 'froude_number', 'residuary_resistance']<br>
+<strong>HULL_GEOMETRY_COLUMNS</strong> = ['longitudinal_center_of_buoyancy', 'prismatic_coefficient', 'length_displacement_ratio', 'beam_draught_ratio', 'length_beam_ratio']<br>
+<strong>HULL_GROUP_COLUMN</strong> = 'hull_group_id'<br>
+<strong>TARGET_COLUMN</strong> = 'residuary_resistance'</td></tr></table>
+</body></html>

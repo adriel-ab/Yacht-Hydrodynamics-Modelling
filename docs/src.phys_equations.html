@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Python: module src.phys_equations</title>
+</head><body>
+
+<table class="heading">
+<tr class="heading-text decor">
+<td class="title">&nbsp;<br><strong class="title"><a href="src.html" class="white">src</a>.phys_equations</strong></td>
+<td class="extra"><a href=".">index</a><br><a href="file:c%3A%5Cusers%5Ctirpi%5Cdesktop%5Cpy%5Cyacht-hydrodynamics-modelling%5Csrc%5Cphys_equations.py">c:\users\tirpi\desktop\py\yacht-hydrodynamics-modelling\src\phys_equations.py</a></td></tr></table>
+    <p><span class="code">Governing&nbsp;Havelock&nbsp;wave-making&nbsp;resistance&nbsp;equations&nbsp;shared&nbsp;across&nbsp;models.</span></p>
+<p>
+<table class="section">
+<tr class="decor pkg-content-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Modules</strong></td></tr>
+    
+<tr><td class="decor pkg-content-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><table><tr><td class="multicolumn"><a href="numpy.html">numpy</a><br>
+</td><td class="multicolumn"><a href="pandas.html">pandas</a><br>
+</td><td class="multicolumn"></td><td class="multicolumn"></td></tr></table></td></tr></table><p>
+<table class="section">
+<tr class="decor functions-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Functions</strong></td></tr>
+    
+<tr><td class="decor functions-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><dl><dt><a name="-evaluate_havelock_from_features"><strong>evaluate_havelock_from_features</strong></a>(
+    feature_matrix: pd.DataFrame | np.ndarray,
+    parameters: np.ndarray
+) -&gt; np.ndarray</dt><dd><span class="code">Evaluate&nbsp;the&nbsp;Havelock&nbsp;equation&nbsp;directly&nbsp;from&nbsp;a&nbsp;feature&nbsp;table&nbsp;and&nbsp;parameter&nbsp;vector.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+feature_matrix&nbsp;:&nbsp;pd.DataFrame&nbsp;or&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Input&nbsp;feature&nbsp;table&nbsp;containing&nbsp;the&nbsp;6&nbsp;yacht&nbsp;hydrodynamics&nbsp;predictors.<br>
+parameters&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;7-element&nbsp;parameter&nbsp;vector&nbsp;ordered&nbsp;according&nbsp;to&nbsp;``HAVELOCK_PARAMETER_NAMES``.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Predicted&nbsp;residuary&nbsp;resistance&nbsp;per&nbsp;unit&nbsp;displacement&nbsp;weight&nbsp;(R_R&nbsp;/&nbsp;Delta).</span></dd></dl>
+ <dl><dt><a name="-havelock_wave_resistance"><strong>havelock_wave_resistance</strong></a>(
+    froude_number: np.ndarray,
+    length_displacement_ratio: np.ndarray,
+    prismatic_coefficient: np.ndarray,
+    beam_draught_ratio: np.ndarray,
+    longitudinal_center_of_buoyancy: np.ndarray,
+    scale_coefficient: float,
+    froude_exponent: float,
+    wave_barrier_decay: float,
+    slenderness_exponent: float,
+    prismatic_exponent: float,
+    beam_draught_exponent: float,
+    buoyancy_center_coefficient: float
+) -&gt; np.ndarray</dt><dd><span class="code">Compute&nbsp;dimensionless&nbsp;residuary&nbsp;resistance&nbsp;via&nbsp;Havelock&nbsp;wave-drag&nbsp;scaling.<br>
+&nbsp;<br>
+Models&nbsp;the&nbsp;exponential&nbsp;wave-making&nbsp;resistance&nbsp;barrier&nbsp;near&nbsp;hull&nbsp;speed<br>
+(Fr&nbsp;~&nbsp;0.40)&nbsp;coupled&nbsp;with&nbsp;power-law&nbsp;hull&nbsp;slenderness&nbsp;and&nbsp;fullness&nbsp;terms.<br>
+Length-beam&nbsp;ratio&nbsp;(L/B)&nbsp;is&nbsp;omitted&nbsp;because&nbsp;it&nbsp;is&nbsp;algebraically&nbsp;coupled&nbsp;to<br>
+length-displacement&nbsp;ratio&nbsp;and&nbsp;beam-draught&nbsp;ratio&nbsp;via&nbsp;displacement&nbsp;volume.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+froude_number&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Dimensionless&nbsp;Froude&nbsp;number&nbsp;Fr&nbsp;=&nbsp;V&nbsp;/&nbsp;sqrt(g&nbsp;*&nbsp;L).<br>
+length_displacement_ratio&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Hull&nbsp;slenderness&nbsp;ratio&nbsp;L&nbsp;/&nbsp;nabla**(1/3).<br>
+prismatic_coefficient&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Longitudinal&nbsp;fullness&nbsp;prismatic&nbsp;coefficient&nbsp;C_P.<br>
+beam_draught_ratio&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Beam-to-draught&nbsp;ratio&nbsp;B&nbsp;/&nbsp;T.<br>
+longitudinal_center_of_buoyancy&nbsp;:&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Longitudinal&nbsp;center&nbsp;of&nbsp;buoyancy&nbsp;LCB&nbsp;(negative&nbsp;aft&nbsp;of&nbsp;amidships).<br>
+scale_coefficient&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Leading&nbsp;proportionality&nbsp;constant&nbsp;c_1&nbsp;&gt;&nbsp;0.<br>
+froude_exponent&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Power-law&nbsp;velocity&nbsp;scaling&nbsp;exponent&nbsp;n.<br>
+wave_barrier_decay&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Exponential&nbsp;wave-drag&nbsp;steepness&nbsp;constant&nbsp;c_2&nbsp;&gt;&nbsp;0.<br>
+slenderness_exponent&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Power-law&nbsp;exponent&nbsp;on&nbsp;L&nbsp;/&nbsp;nabla**(1/3).<br>
+prismatic_exponent&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Power-law&nbsp;exponent&nbsp;on&nbsp;C_P.<br>
+beam_draught_exponent&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Power-law&nbsp;exponent&nbsp;on&nbsp;B&nbsp;/&nbsp;T.<br>
+buoyancy_center_coefficient&nbsp;:&nbsp;float<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Exponential&nbsp;sensitivity&nbsp;coefficient&nbsp;on&nbsp;LCB.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Predicted&nbsp;residuary&nbsp;resistance&nbsp;per&nbsp;unit&nbsp;displacement&nbsp;weight&nbsp;(R_R&nbsp;/&nbsp;Delta).</span></dd></dl>
+ <dl><dt><a name="-unpack_hydrodynamic_features"><strong>unpack_hydrodynamic_features</strong></a>(feature_matrix: pd.DataFrame | np.ndarray) -&gt; tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]</dt><dd><span class="code">Extract&nbsp;ordered&nbsp;hydrodynamic&nbsp;arrays&nbsp;from&nbsp;a&nbsp;DataFrame&nbsp;or&nbsp;NumPy&nbsp;matrix.<br>
+&nbsp;<br>
+Parameters<br>
+----------<br>
+feature_matrix&nbsp;:&nbsp;pd.DataFrame&nbsp;or&nbsp;np.ndarray<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Input&nbsp;feature&nbsp;table&nbsp;containing&nbsp;the&nbsp;6&nbsp;yacht&nbsp;hydrodynamics&nbsp;predictors.<br>
+&nbsp;<br>
+Returns<br>
+-------<br>
+tuple[np.ndarray,&nbsp;np.ndarray,&nbsp;np.ndarray,&nbsp;np.ndarray,&nbsp;np.ndarray]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Ordered&nbsp;tuple&nbsp;of&nbsp;``(froude_number,&nbsp;length_displacement_ratio,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;prismatic_coefficient,&nbsp;beam_draught_ratio,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;longitudinal_center_of_buoyancy)``.</span></dd></dl>
+</td></tr></table><p>
+<table class="section">
+<tr class="decor data-decor heading-text">
+<td class="section-title" colspan=3>&nbsp;<br><strong class="bigsection">Data</strong></td></tr>
+    
+<tr><td class="decor data-decor"><span class="code">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></td><td>&nbsp;</td>
+<td class="singlecolumn"><strong>HAVELOCK_PARAMETER_NAMES</strong> = ['scale_coefficient_c1', 'froude_exponent_n', 'wave_barrier_decay_c2', 'slenderness_exponent_a', 'prismatic_exponent_b', 'beam_draught_exponent_g', 'buoyancy_center_coeff_d']</td></tr></table>
+</body></html>
