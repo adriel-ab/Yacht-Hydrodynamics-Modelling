@@ -6,13 +6,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, clone
+from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_percentage_error, root_mean_squared_error
 from sklearn.model_selection import GroupKFold
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.svm import SVR
-from sklearn.tree import DecisionTreeRegressor
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -35,15 +35,15 @@ from src.phys_model import HavelockPhysicsModel  # noqa: E402
 
 
 def build_candidate_full_regressors(random_state: int = 42) -> dict[str, BaseEstimator]:
-    """Instantiate uninformed regression candidates for 100% Froude training.
+    """Instantiate smooth uninformed regression candidates for 100% Froude training.
 
-    Feature scaling is encapsulated inside each Pipeline so cross-validation
-    splits fit scalers strictly on training folds without data leakage.
+    All candidates produce continuous predictions across Froude number and
+    encapsulate feature scaling inside Pipelines to prevent fold leakage.
 
     Parameters
     ----------
     random_state : int, optional
-        Random seed for deterministic tree and neural network initialization.
+        Random seed for deterministic neural network initialization.
 
     Returns
     -------
@@ -51,15 +51,17 @@ def build_candidate_full_regressors(random_state: int = 42) -> dict[str, BaseEst
         Mapping from human-readable regressor name to unfitted estimator.
     """
     return {
-        "Decision Tree (DTR)": DecisionTreeRegressor(
-            max_depth=6,
-            min_samples_leaf=3,
-            random_state=random_state,
+        "Polynomial Ridge (Degree 3)": Pipeline(
+            steps=[
+                ("polynomial", PolynomialFeatures(degree=3, include_bias=False)),
+                ("scaler", StandardScaler()),
+                ("regressor", Ridge(alpha=10.0)),
+            ]
         ),
         "RBF SVR": Pipeline(
             steps=[
                 ("scaler", StandardScaler()),
-                ("regressor", SVR(kernel="rbf", C=50.0, epsilon=0.05, gamma="scale")),
+                ("regressor", SVR(kernel="rbf", C=100.0, gamma=0.05, epsilon=0.1)),
             ]
         ),
         "MLP Neural Network": Pipeline(
@@ -68,12 +70,11 @@ def build_candidate_full_regressors(random_state: int = 42) -> dict[str, BaseEst
                 (
                     "regressor",
                     MLPRegressor(
-                        hidden_layer_sizes=(64, 32),
-                        activation="relu",
-                        solver="adam",
-                        alpha=1e-2,
-                        max_iter=3500,
-                        early_stopping=False,
+                        hidden_layer_sizes=(32, 16),
+                        activation="tanh",
+                        solver="lbfgs",
+                        alpha=0.5,
+                        max_iter=5000,
                         random_state=random_state,
                     ),
                 ),
@@ -118,20 +119,21 @@ def select_best_full_froude_regressor(
 
     for candidate_name, candidate_estimator in candidate_estimators.items():
         fold_errors: list[float] = []
-        for inner_train_idx, inner_val_idx in inner_group_kfold.split(
+        for inner_train_indices, inner_validation_indices in inner_group_kfold.split(
             training_features, training_targets, training_hull_groups
         ):
             fold_model = clone(candidate_estimator)
             fold_model.fit(
-                training_features.iloc[inner_train_idx],
-                training_targets.iloc[inner_train_idx],
+                training_features.iloc[inner_train_indices],
+                training_targets.iloc[inner_train_indices],
             )
             validation_predictions = fold_model.predict(
-                training_features.iloc[inner_val_idx]
+                training_features.iloc[inner_validation_indices]
             )
             fold_errors.append(
                 root_mean_squared_error(
-                    training_targets.iloc[inner_val_idx], validation_predictions
+                    training_targets.iloc[inner_validation_indices],
+                    validation_predictions,
                 )
             )
         candidate_rmse_scores[candidate_name] = float(np.mean(fold_errors))
@@ -162,15 +164,21 @@ if __name__ == "__main__":
     tail_mape_list: list[float] = []
     negative_prediction_count = 0
     selected_winners: list[str] = []
+    fold_zero_candidate_scores: dict[str, float] = {}
 
-    for train_indices, test_indices in outer_group_kfold.split(
-        feature_dataframe, target_series, hull_group_series
+    for fold_index, (train_indices, test_indices) in enumerate(
+        outer_group_kfold.split(feature_dataframe, target_series, hull_group_series)
     ):
-        curve_three_model, winner_name, _ = select_best_full_froude_regressor(
-            training_features=feature_dataframe.iloc[train_indices],
-            training_targets=target_series.iloc[train_indices],
-            training_hull_groups=hull_group_series.iloc[train_indices],
+        curve_three_model, winner_name, candidate_scores = (
+            select_best_full_froude_regressor(
+                training_features=feature_dataframe.iloc[train_indices],
+                training_targets=target_series.iloc[train_indices],
+                training_hull_groups=hull_group_series.iloc[train_indices],
+            )
         )
+        if fold_index == 0:
+            fold_zero_candidate_scores = candidate_scores
+
         selected_winners.append(winner_name)
 
         test_features = feature_dataframe.iloc[test_indices]
@@ -212,6 +220,9 @@ if __name__ == "__main__":
         )
 
     print("=== Curve 3: Full-Fr Uninformed ML Model (5-Fold GroupKFold) ===")
+    print("Fold 0 Inner-CV Candidate RMSEs:")
+    for candidate_label, cv_rmse in fold_zero_candidate_scores.items():
+        print(f"  {candidate_label}: {cv_rmse:.4f}")
     print(f"Inner-CV Selected Models Across Folds: {selected_winners}")
     print(
         f"Overall Unseen-Hull  -> RMSE: {np.mean(overall_rmse_list):.4f} | "
@@ -225,39 +236,44 @@ if __name__ == "__main__":
         f"Tail Fr Regime       -> RMSE: {np.mean(tail_rmse_list):.4f} | "
         f"MAPE: {np.mean(tail_mape_list):.2%}"
     )
-    print(f"Unphysical Negative Drag Predictions (< 0): {negative_prediction_count} / {len(yacht_dataframe)}")
+    print(
+        f"Unphysical Negative Drag Predictions (< 0): "
+        f"{negative_prediction_count} / {len(yacht_dataframe)}"
+    )
 
     # Preview Curves 1, 2, and 3 together on Fold 0's held-out test hull
-    first_train_idx, first_test_idx = next(
+    first_train_indices, first_test_indices = next(
         outer_group_kfold.split(feature_dataframe, target_series, hull_group_series)
     )
-    first_train_interior_idx = first_train_idx[
-        interior_froude_mask.iloc[first_train_idx].to_numpy()
+    first_train_interior_indices = first_train_indices[
+        interior_froude_mask.iloc[first_train_indices].to_numpy()
     ]
 
     curve_one_preview = HavelockPhysicsModel(fit_in_log_space=True).fit(
-        feature_dataframe.iloc[first_train_idx],
-        target_series.iloc[first_train_idx],
+        feature_dataframe.iloc[first_train_indices],
+        target_series.iloc[first_train_indices],
     )
     curve_two_preview, curve_two_winner, _ = select_best_interior_detrended_model(
-        interior_features=feature_dataframe.iloc[first_train_interior_idx],
-        interior_targets=target_series.iloc[first_train_interior_idx],
-        interior_hull_groups=hull_group_series.iloc[first_train_interior_idx],
+        interior_features=feature_dataframe.iloc[first_train_interior_indices],
+        interior_targets=target_series.iloc[first_train_interior_indices],
+        interior_hull_groups=hull_group_series.iloc[first_train_interior_indices],
     )
     curve_three_preview, curve_three_winner, _ = select_best_full_froude_regressor(
-        training_features=feature_dataframe.iloc[first_train_idx],
-        training_targets=target_series.iloc[first_train_idx],
-        training_hull_groups=hull_group_series.iloc[first_train_idx],
+        training_features=feature_dataframe.iloc[first_train_indices],
+        training_targets=target_series.iloc[first_train_indices],
+        training_hull_groups=hull_group_series.iloc[first_train_indices],
     )
 
-    held_out_dataframe = yacht_dataframe.iloc[first_test_idx]
+    held_out_dataframe = yacht_dataframe.iloc[first_test_indices]
     selected_hull_id = int(held_out_dataframe[HULL_GROUP_COLUMN].iloc[0])
     single_hull_dataframe = held_out_dataframe[
         held_out_dataframe[HULL_GROUP_COLUMN] == selected_hull_id
     ].copy()
 
     froude_sweep = build_froude_sweep_dataframe(single_hull_dataframe.iloc[0])
-    preview_output_path = DEFAULT_FIGURES_DIRECTORY / "resistance_comparison_curves1_2_3.png"
+    preview_output_path = (
+        DEFAULT_FIGURES_DIRECTORY / "resistance_comparison_curves1_2_3.png"
+    )
 
     plot_unseen_hull_resistance_comparison(
         held_out_hull_dataframe=single_hull_dataframe,
