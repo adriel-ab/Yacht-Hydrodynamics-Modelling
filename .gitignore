@@ -1,0 +1,25 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+
+# Editor & Windows OS files
+.vscode/
+Thumbs.db
+desktop.ini
+
+# Packaging & local build outputs
+build/
+dist/
+*.egg-info/
