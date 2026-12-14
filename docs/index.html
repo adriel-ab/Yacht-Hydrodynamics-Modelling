@@ -135,12 +135,12 @@
           </p>
         </div>
 
-        <!-- Output Readout Panel (Shows live estimate as soon as >=1 input is modified) -->
+        <!-- Final Output Readout Panel (Hidden until all 6 inputs are modified) -->
         <div
           id="output-readout-box"
           class="hidden shrink-0 bg-slate-900 text-white rounded-xl px-5 py-3.5 border border-slate-800 min-w-[240px]"
         >
-          <div id="output-readout-label" class="text-xs uppercase tracking-wider text-slate-300 font-medium">
+          <div class="text-xs uppercase tracking-wider text-slate-300 font-medium">
             Final Output &middot; Residuary Resistance
           </div>
           <div class="flex items-baseline gap-2 mt-1">
@@ -720,27 +720,14 @@
 
       if (count < total) {
         const remaining = total - count;
-        const rrPartial = predictResiduaryResistance(state.values);
-        const regimePartial = getRegimeInfo(state.values.fr);
-
         banner.className = "bg-white rounded-xl border border-blue-200 p-4 sm:p-5 shadow-xs transition-colors";
         stateBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200";
         stateBadge.textContent = `Partial Modification (${count}/${total})`;
-
-        regimeBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${regimePartial.badgeClass}`;
-        regimeBadge.textContent = regimePartial.label;
-        regimeBadge.classList.remove("hidden");
-
-        headline.textContent = `Optimising remaining ${remaining} parameter${remaining === 1 ? "" : "s"} — estimated R_R / \u0394 active`;
+        regimeBadge.classList.add("hidden");
+        headline.textContent = `Optimising remaining ${remaining} parameter${remaining === 1 ? "" : "s"} within dataset bounds`;
         description.innerHTML =
-          "Modified parameters are shown in <strong>bold</strong>; unmodified parameters are automatically optimised within observed dataset bounds. Showing live estimated residuary resistance (R<sub>R</sub> / &Delta;) from current and optimised parameters.";
-
-        document.getElementById("output-readout-label").innerHTML =
-          `Estimated Output (${count}/${total} Inputs) &middot; Residuary Resistance`;
-        document.getElementById("output-rr-value").textContent = rrPartial.toFixed(2);
-        document.getElementById("output-regime-detail").textContent =
-          `At Fr = ${state.values.fr.toFixed(3)} · ${remaining} parameter${remaining === 1 ? "" : "s"} bounded-optimised`;
-        outputBox.classList.remove("hidden");
+          "Modified parameters are shown in <strong>bold</strong>; unmodified parameters are automatically optimised within observed dataset bounds. Final residuary resistance (R<sub>R</sub> / &Delta;) remains hidden until all 6 features are modified.";
+        outputBox.classList.add("hidden");
         return;
       }
 
@@ -758,8 +745,6 @@
       headline.textContent = "All 6 parameters specified — final residuary resistance calculated";
       description.textContent = regime.detail;
 
-      document.getElementById("output-readout-label").innerHTML =
-        "Final Output &middot; Residuary Resistance";
       document.getElementById("output-rr-value").textContent = rrValue.toFixed(2);
       document.getElementById("output-regime-detail").textContent =
         `At Fr = ${state.values.fr.toFixed(3)} · Bounded Delft Series Prediction`;
@@ -895,7 +880,6 @@
       const originY = cssHeight * 0.54;
 
       const numStations = 26;
-      const zLevels = [-1.0, -0.5, 0.0, 0.35]; // keel -> mid-draught -> waterline -> sheer
 
       // 1. Waterline plane & Kelvin wave crest lines in isometric space
       const wlCorners = [
