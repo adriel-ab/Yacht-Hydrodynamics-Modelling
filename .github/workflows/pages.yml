@@ -54,7 +54,7 @@ jobs:
             src.phys_equations \
             src.phys_model || true
           mv -f src.*.html docs/ 2>/dev/null || true
-          python -m pdoc src -o docs/pdoc 2>/dev/null || true
+          python -m pdoc src -o docs/ 2>/dev/null || true
 
       - name: Assemble GitHub Pages site artifact
         run: |
