@@ -18,6 +18,7 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Custom crisp range slider styling for engineering workbench feel */
     input[type="range"].hull-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -75,6 +76,7 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+  <!-- Top Engineering Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
@@ -106,7 +108,9 @@
     </div>
   </header>
 
+  <!-- Main Workspace -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Dynamic State & Final Output Banner -->
     <section
       id="state-banner"
       aria-live="polite"
@@ -131,6 +135,7 @@
           </p>
         </div>
 
+        <!-- Final Output Readout Panel (Hidden until all 6 inputs are modified) -->
         <div
           id="output-readout-box"
           class="hidden shrink-0 bg-slate-900 text-white rounded-xl px-5 py-3.5 border border-slate-800 min-w-[240px]"
@@ -149,7 +154,9 @@
       </div>
     </section>
 
+    <!-- Two-Column Workbench: Sliders Left, Hull Visualiser Right -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: 6 Bounded Input Sliders -->
       <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -163,9 +170,12 @@
           </span>
         </div>
 
-        <div id="sliders-container" class="space-y-4"></div>
+        <div id="sliders-container" class="space-y-4">
+          <!-- Sliders injected by JavaScript -->
+        </div>
       </section>
 
+      <!-- Right Column: Annotated Hull Visualiser & Parameter Summary -->
       <section class="lg:col-span-7 space-y-6">
         <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
@@ -178,6 +188,7 @@
               </p>
             </div>
 
+            <!-- Annotation Typography Legend -->
             <div class="flex items-center gap-3 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
               <span class="inline-flex items-center gap-1.5 text-slate-900 font-bold">
                 <span class="w-2 h-2 rounded-full bg-blue-700 inline-block"></span>
@@ -191,6 +202,7 @@
             </div>
           </div>
 
+          <!-- Responsive Isometric 3D Canvas Container -->
           <div class="w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70">
             <canvas
               id="isometric-hull-canvas"
@@ -206,6 +218,7 @@
           </div>
         </div>
 
+        <!-- Parameter State Breakdown Matrix -->
         <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide">
@@ -224,13 +237,16 @@
                   <th class="py-2 pl-3 text-right">State</th>
                 </tr>
               </thead>
-              <tbody id="parameter-ledger-body" class="divide-y divide-slate-100"></tbody>
+              <tbody id="parameter-ledger-body" class="divide-y divide-slate-100">
+                <!-- Rows populated via JS -->
+              </tbody>
             </table>
           </div>
         </div>
       </section>
     </div>
 
+    <!-- Bottom Reference Section: 6 Individual Input Parameter Figures -->
     <section
       id="parameter-figures-section"
       aria-labelledby="parameter-figures-heading"
@@ -256,9 +272,12 @@
       <div
         id="parameter-reference-grid"
         class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
-      ></div>
+      >
+        <!-- 6 individual parameter reference cards populated via JavaScript -->
+      </div>
     </section>
 
+    <!-- Browser & Desktop Packaging Guide -->
     <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
       <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-2">
         Running in a Browser or Packaging as a Desktop App
@@ -281,6 +300,10 @@
   </main>
 
   <script>
+    /**
+     * Delft Systematic Yacht Hull Series parameter definitions strictly bounded
+     * to observed dataset ranges to prevent extrapolation.
+     */
     const FEATURE_SPECS = [
       {
         key: "lcb",
@@ -306,7 +329,7 @@
       },
       {
         key: "ld_ratio",
-        shortLabel: "L / ∇^(1/3)",
+        shortLabel: "L / \u2207^(1/3)",
         fullName: "Length-Displacement Ratio",
         unit: "",
         min: 4.39,
@@ -350,6 +373,10 @@
       },
     ];
 
+    /**
+     * Hydrodynamic and geometric descriptions for each input feature in the
+     * 6-card reference gallery at the bottom of the page.
+     */
     const PARAMETER_REFERENCE_NOTES = {
       lcb: {
         subtitle: "Longitudinal Buoyancy Position",
@@ -362,7 +389,7 @@
           "Ratio of hull displacement volume to a prism of length LWL and maximum submerged cross-section; higher Cp adds volume toward the ends and raises high-speed wave drag.",
       },
       ld_ratio: {
-        subtitle: "Hull Slenderness (L / ∇^(1/3))",
+        subtitle: "Hull Slenderness (L / \u2207^(1/3))",
         description:
           "Compares waterline length to cubic-root displacement volume; slender hulls displace volume over a longer run, reducing wave-making resistance at moderate and high speeds.",
       },
@@ -377,12 +404,15 @@
           "Ratio of waterline length to beam; higher L/B produces a narrower waterline planform with finer entrance and run angles.",
       },
       fr: {
-        subtitle: "Dimensionless Speed (V / √(gL))",
+        subtitle: "Dimensionless Speed (V / \u221A(gL))",
         description:
-          "Governs Kelvin wave wavelength and wave-making intensity; residuary resistance rises steeply as Fr approaches the high-speed wave-barrier regime near 0.40–0.45.",
+          "Governs Kelvin wave wavelength and wave-making intensity; residuary resistance rises steeply as Fr approaches the high-speed wave-barrier regime near 0.40\u20130.45.",
       },
     };
 
+    /**
+     * Clamp any numeric value strictly to [min, max] and snap to step increments.
+     */
     function clampToBounds(spec, rawValue) {
       const numeric = Number(rawValue);
       if (!Number.isFinite(numeric)) return spec.defaultValue;
@@ -398,6 +428,12 @@
       return spec.unit ? `${formatted} ${spec.unit}` : formatted;
     }
 
+    /**
+     * Deterministic physics-guided parameter optimization for unmodified features
+     * when 1..5 of the 6 features have been modified by the user.
+     * Balances Froude wave-making behavior, slenderness, fullness (Cp), LCB, and B/T
+     * strictly inside dataset bounds.
+     */
     function optimizeUnmodifiedParameters(values, modifiedSet) {
       const nextValues = { ...values };
       const unmodifiedSpecs = FEATURE_SPECS.filter((s) => !modifiedSet.has(s.key));
@@ -405,33 +441,41 @@
         return nextValues;
       }
 
+      // Use current Fr (or moderate cruising Fr if Fr is unmodified) to guide geometry harmony
       const activeFr = modifiedSet.has("fr") ? nextValues.fr : 0.300;
-      const speedNormalized = (activeFr - 0.125) / (0.450 - 0.125);
+      const speedNormalized = (activeFr - 0.125) / (0.450 - 0.125); // 0..1
 
+      // Coordinate-descent / deterministic bounded refinement on unmodified keys
       for (let iter = 0; iter < 6; iter++) {
         for (const spec of unmodifiedSpecs) {
           let targetCandidate = spec.defaultValue;
 
           if (spec.key === "ld_ratio") {
+            // Higher Froude benefits from slenderer hull (higher L / Nabla^(1/3)) within [4.39, 5.14]
             targetCandidate = 4.55 + speedNormalized * 0.48;
           } else if (spec.key === "cp") {
+            // Moderate-to-lean Cp reduces wave-making hump at higher speeds within [0.530, 0.600]
             const lbFactor = modifiedSet.has("lb_ratio")
               ? (3.46 - nextValues.lb_ratio) / (3.46 - 2.73)
               : 0.45;
             targetCandidate = 0.585 - speedNormalized * 0.032 + lbFactor * 0.008;
           } else if (spec.key === "lcb") {
+            // Slightly aft LCB at higher Fr helps trim/wave interference within [-5.00, 0.00]
             targetCandidate = -1.80 - speedNormalized * 1.40;
           } else if (spec.key === "lb_ratio") {
+            // Higher slenderness aligns with slightly higher L/B within [2.73, 3.46]
             const ldNorm = modifiedSet.has("ld_ratio")
               ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
               : speedNormalized;
             targetCandidate = 2.92 + ldNorm * 0.40;
           } else if (spec.key === "bt_ratio") {
+            // Balanced B/T ratio around 3.25-3.55 within [2.81, 4.00]
             const lbNorm = modifiedSet.has("lb_ratio")
               ? (nextValues.lb_ratio - 2.73) / (3.46 - 2.73)
               : 0.5;
             targetCandidate = 3.55 - lbNorm * 0.25 - speedNormalized * 0.10;
           } else if (spec.key === "fr") {
+            // If hull is very slender (high L/Nabla^(1/3)), moderate-high Fr is feasible; otherwise moderate Fr
             const ldNorm = modifiedSet.has("ld_ratio")
               ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
               : 0.5;
@@ -445,14 +489,20 @@
       return nextValues;
     }
 
+    /**
+     * Havelock-inspired residuary resistance (R_R / Delta) predictor calibrated
+     * to Delft Systematic Yacht Series scale (typical R_R / Delta ~ 1.5 to 55+ near Fr=0.45).
+     * Computed ONLY when all 6 features are modified.
+     */
     function predictResiduaryResistance(v) {
       const frSafe = Math.max(0.125, Math.min(0.450, v.fr));
-      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
-      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
-      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
-      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
-      const lcbShift = Math.abs(v.lcb + 2.50) / 2.50;
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);       // 0..1 (higher = lower wave drag)
+      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);           // 0..1 (higher Cp increases high-Fr wave drag)
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);       // 0..1
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);       // 0..1
+      const lcbShift = Math.abs(v.lcb + 2.50) / 2.50;            // departure from mid-range -2.50%
 
+      // Havelock-style wave barrier term: rapid rise as Fr approaches 0.42 - 0.45
       const waveBarrier = Math.pow(frSafe / 0.36, 3.6) * Math.exp(3.4 * Math.max(0, frSafe - 0.31));
       const baseScale = 6.8;
 
@@ -489,6 +539,7 @@
       };
     }
 
+    // Application State
     const state = {
       values: Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s.defaultValue])),
       modified: new Set(),
@@ -524,6 +575,7 @@
       state.values[key] = clampToBounds(spec, rawValue);
       state.modified.add(key);
 
+      // If 1..5 features are modified, optimize unmodified features within dataset bounds
       if (state.modified.size > 0 && state.modified.size < FEATURE_SPECS.length) {
         state.values = optimizeUnmodifiedParameters(state.values, state.modified);
       }
@@ -699,8 +751,13 @@
       outputBox.classList.remove("hidden");
     }
 
+    /**
+     * Project 3D hull coordinates (x along length [-0.5..0.5], y across beam [-0.5..0.5],
+     * z vertical with z=0 at waterline, z<0 submerged keel, z>0 freeboard) into a
+     * compact isometric 2D screen point.
+     */
     function projectIsometric(x, y, z, originX, originY, scaleX, scaleY, scaleZ) {
-      const isoAngle = Math.PI / 6;
+      const isoAngle = Math.PI / 6; // 30 degrees standard isometric projection
       const cosA = Math.cos(isoAngle);
       const sinA = Math.sin(isoAngle);
       const screenX = originX + (x - y) * cosA * scaleX;
@@ -708,12 +765,17 @@
       return { x: screenX, y: screenY };
     }
 
+    /**
+     * Evaluate half-beam and keel/sheer vertical profile at normalized longitudinal
+     * station u in [0, 1] (0 = stern, 1 = bow) from current Delft hull parameters.
+     */
     function evaluateHullStation(u, v) {
       const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
-      const lcbShift = (v.lcb + 2.50) / 2.50;
+      const lcbShift = (v.lcb + 2.50) / 2.50; // -1 at -5%, +1 at 0%
       const beamCenterU = Math.max(0.32, Math.min(0.68, 0.50 + lcbShift * 0.08));
 
-      const fullnessExponent = 0.68 - cpNorm * 0.24;
+      // Smooth yacht waterline envelope: finer bow entrance, fuller mid-to-aft body with higher Cp
+      const fullnessExponent = 0.68 - cpNorm * 0.24; // lower exponent -> fuller shoulders
       let halfBeam = 0;
       if (u <= beamCenterU) {
         const s = Math.max(0, u / beamCenterU);
@@ -723,15 +785,21 @@
         halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent * 1.08);
       }
 
+      // Keel rises smoothly near stern skeg and bow forefoot
       const sternRise = Math.pow(Math.max(0, (0.22 - u) / 0.22), 2.0) * 0.35;
       const bowRise = Math.pow(Math.max(0, (u - 0.80) / 0.20), 2.2) * 0.55;
       const keelDepth = Math.max(0.08, 1.0 - sternRise - bowRise);
 
+      // Sheer line gently sweeps upward toward bow and stern
       const sheerHeight = 0.36 + Math.pow(Math.abs(u - 0.48) * 1.4, 1.8) * 0.14;
 
       return { halfBeam, keelDepth, sheerHeight };
     }
 
+    /**
+     * Draw a text-only parameter label inside the isometric 3D canvas with NO pointer lines.
+     * Bold when modified; plain (normal weight) when unmodified or optimised.
+     */
     function drawCanvasParameterReadout(ctx, spec, valueText, x, y, align = "left") {
       const isMod = state.modified.has(spec.key);
       const label = `${spec.shortLabel}: ${valueText}`;
@@ -769,6 +837,9 @@
       ctx.restore();
     }
 
+    /**
+     * Render the compact isometric 3D yacht hull projection on the HTML5 canvas.
+     */
     function renderHullVisualiser() {
       const canvas = document.getElementById("isometric-hull-canvas");
       if (!canvas) return;
@@ -791,15 +862,17 @@
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, cssWidth, cssHeight);
 
+      // Subtle background wash
       ctx.fillStyle = "#f8fafc";
       ctx.fillRect(0, 0, cssWidth, cssHeight);
 
       const v = state.values;
-      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
-      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
-      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
-      const frNorm = (v.fr - 0.125) / (0.450 - 0.125);
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39); // 0..1
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81); // 0..1
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73); // 0..1
+      const frNorm = (v.fr - 0.125) / (0.450 - 0.125);     // 0..1
 
+      // Isometric scaling factors derived from hull proportions
       const hullHalfSpanX = 145 + ldNorm * 32;
       const beamScale = (0.72 - lbNorm * 0.24) * 78;
       const draughtScale = (0.72 - btNorm * 0.24) * 58;
@@ -808,6 +881,7 @@
 
       const numStations = 26;
 
+      // 1. Waterline plane & Kelvin wave crest lines in isometric space
       const wlCorners = [
         projectIsometric(-hullHalfSpanX * 1.12, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
         projectIsometric(hullHalfSpanX * 1.15, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
@@ -827,6 +901,7 @@
       ctx.lineWidth = 1;
       ctx.stroke();
 
+      // Isometric Kelvin wave crests flanking the hull (scales with Fr)
       const waveAmplitude = 0.08 + frNorm * 0.28;
       const waveFrequency = 4.5 + frNorm * 5.0;
       [-1, 1].forEach((sideSign) => {
@@ -858,6 +933,7 @@
         ctx.stroke();
       });
 
+      // 2. Isometric 3D hull cross-sections (stations from stern u=0 to bow u=1)
       const starboardSheerPts = [];
       const portSheerPts = [];
       const starboardWaterPts = [];
@@ -881,6 +957,7 @@
         starboardSheerPts.push(ptStarSheer);
         portSheerPts.push(ptPortSheer);
 
+        // Draw station rib every 3 stations for clear 3D form
         if (sIdx % 3 === 0 || sIdx === numStations) {
           ctx.beginPath();
           ctx.moveTo(ptPortSheer.x, ptPortSheer.y);
@@ -892,6 +969,7 @@
         }
       }
 
+      // Shaded starboard hull side surface between sheer and keel
       ctx.beginPath();
       ctx.moveTo(starboardSheerPts[0].x, starboardSheerPts[0].y);
       for (let i = 1; i < starboardSheerPts.length; i++) {
@@ -904,6 +982,7 @@
       ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
       ctx.fill();
 
+      // Longitudinal sheer, waterline, and keel lines
       const drawPolyline = (pts, strokeStyle, lineWidth) => {
         ctx.beginPath();
         pts.forEach((p, idx) => {
@@ -920,6 +999,7 @@
       drawPolyline(keelPts, "#1e293b", 1.8);
       drawPolyline(starboardSheerPts, "#0f172a", 2.4);
 
+      // 3. Text-only parameter readouts around the isometric 3D viewport (NO pointer lines)
       const specMap = Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s]));
       const topRowY = 14;
       const bottomRowY = cssHeight - 36;
@@ -980,6 +1060,10 @@
         `L/B=${v.lb_ratio.toFixed(2)} · B/T=${v.bt_ratio.toFixed(2)} · Cp=${v.cp.toFixed(3)} · LCB=${v.lcb.toFixed(2)}% · Fr=${v.fr.toFixed(3)}`;
     }
 
+    /**
+     * Build a standalone mini-diagram SVG for each of the 6 input parameters
+     * displayed in the bottom reference grid.
+     */
     function createParameterMiniDiagram(spec, value) {
       const ns = "http://www.w3.org/2000/svg";
       const svg = document.createElementNS(ns, "svg");
@@ -990,6 +1074,7 @@
       const norm = (value - spec.min) / Math.max(1e-9, spec.max - spec.min);
 
       if (spec.key === "lcb") {
+        // Horizontal buoyancy axis from -5% (aft) to 0% (midships)
         const axisY = 46;
         const line = document.createElementNS(ns, "line");
         line.setAttribute("x1", "26");
@@ -1015,6 +1100,7 @@
         dot.setAttribute("fill", "#1d4ed8");
         svg.appendChild(dot);
       } else if (spec.key === "cp") {
+        // Waterline fullness curve controlled by Cp
         const bulge = 12 + norm * 16;
         const path = document.createElementNS(ns, "path");
         path.setAttribute(
@@ -1026,6 +1112,7 @@
         path.setAttribute("stroke-width", "2");
         svg.appendChild(path);
       } else if (spec.key === "ld_ratio") {
+        // Hull length vs displacement slenderness bar
         const span = 125 + norm * 65;
         const startX = (240 - span) / 2;
         const rect = document.createElementNS(ns, "path");
@@ -1038,6 +1125,7 @@
         rect.setAttribute("stroke-width", "1.8");
         svg.appendChild(rect);
       } else if (spec.key === "bt_ratio") {
+        // Transverse midship section showing beam B vs draught T
         const halfBeam = 34 + norm * 24;
         const draught = 34 - norm * 16;
         const wlY = 30;
@@ -1061,6 +1149,7 @@
         sec.setAttribute("stroke-width", "2");
         svg.appendChild(sec);
       } else if (spec.key === "lb_ratio") {
+        // Planform length-to-beam ratio
         const halfW = 28 - norm * 13;
         const plan = document.createElementNS(ns, "path");
         plan.setAttribute(
@@ -1072,6 +1161,7 @@
         plan.setAttribute("stroke-width", "1.8");
         svg.appendChild(plan);
       } else {
+        // Froude number wave train diagram
         const amp = 4 + norm * 14;
         const cycles = 2.5 + norm * 3.0;
         let d = "M 20 46";
@@ -1207,6 +1297,7 @@
     document.getElementById("reset-all-btn").addEventListener("click", resetAll);
     window.addEventListener("resize", renderHullVisualiser);
 
+    // Initialize default state on load (0 features modified, no output shown)
     renderAll();
   </script>
 </body>
