@@ -79,12 +79,11 @@ Open `index.html` directly in any browser, serve it locally, or wrap it in a des
 
 The workflow in `.github/workflows/pages.yml` regenerates the `pydoc` HTML reference pages into `docs/`, packages `index.html` and `docs/` (including `docs/index.html`) into a static site artifact, and deploys to GitHub Pages on pushes to `main` (with **Settings → Pages → Source** set to **GitHub Actions** and the Custom domain field left blank):
 
-* **Hull Parameter Optimizer & Visualiser**: `https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/`
-* **API Reference (`pydoc`)**: `https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/`
+* [Hull Parameter Optimizer & Visualiser](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/)
+* [API Reference (pydoc)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/)
 
 ## Running & API Documentation
 
-```
 # Activate virtual environment
 .venv\Scripts\Activate.ps1
 
@@ -97,4 +96,3 @@ python src/optimal_figures.py
 # Generate pydoc HTML API documentation into docs/
 python -m pydoc -w src.data_loader src.extrapolation_regression src.figures src.full_regression src.model_selection src.optimal_figures src.optimal_model src.pgnn_model src.phys_equations src.phys_model
 Move-Item -Force src.*.html docs/
-```
