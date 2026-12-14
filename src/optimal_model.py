@@ -34,10 +34,6 @@ from src.extrapolation_regression import (  # noqa: E402
     select_best_interior_detrended_model,
 )
 from src.model_selection import (  # noqa: E402
-    MAE_SCORE_WEIGHT,
-    R_SQUARED_SCORE_WEIGHT,
-    RMSE_SCORE_WEIGHT,
-    TIME_SCORE_WEIGHT,
     _sanitize_for_json,
     calculate_proportional_points,
     instantiate_configured_estimator,
@@ -50,6 +46,11 @@ from src.phys_model import HavelockPhysicsModel  # noqa: E402
 DEFAULT_OPTIMAL_MODEL_CACHE_PATH = (
     Path(__file__).resolve().parent.parent / "data" / "optimal_model.json"
 )
+
+# Pure predictive-accuracy scoring weights for final model selection (100% accuracy, 0% runtime)
+FINAL_RMSE_SCORE_WEIGHT = 1.0 / 3.0
+FINAL_MAE_SCORE_WEIGHT = 1.0 / 3.0
+FINAL_R_SQUARED_SCORE_WEIGHT = 1.0 / 3.0
 
 
 @dataclass
@@ -70,7 +71,6 @@ class FinalModelEvaluationResult:
     rmse_points: float = 0.0
     mae_points: float = 0.0
     r_squared_points: float = 0.0
-    time_points: float = 0.0
     total_score_percentage: float = 0.0
 
 
@@ -305,8 +305,6 @@ def evaluate_and_cache_optimal_model(
     max_mae = max(item.mean_absolute_error for item in evaluation_results)
     min_r2 = min(item.r_squared_value for item in evaluation_results)
     max_r2 = max(item.r_squared_value for item in evaluation_results)
-    min_time = min(item.mean_fold_training_time_seconds for item in evaluation_results)
-    max_time = max(item.mean_fold_training_time_seconds for item in evaluation_results)
 
     for item in evaluation_results:
         item.rmse_points = calculate_proportional_points(
@@ -318,17 +316,10 @@ def evaluate_and_cache_optimal_model(
         item.r_squared_points = calculate_proportional_points(
             item.r_squared_value, min_r2, max_r2, lower_is_better=False
         )
-        item.time_points = calculate_proportional_points(
-            item.mean_fold_training_time_seconds,
-            min_time,
-            max_time,
-            lower_is_better=True,
-        )
         weighted_points = (
-            RMSE_SCORE_WEIGHT * item.rmse_points
-            + MAE_SCORE_WEIGHT * item.mae_points
-            + R_SQUARED_SCORE_WEIGHT * item.r_squared_points
-            + TIME_SCORE_WEIGHT * item.time_points
+            FINAL_RMSE_SCORE_WEIGHT * item.rmse_points
+            + FINAL_MAE_SCORE_WEIGHT * item.mae_points
+            + FINAL_R_SQUARED_SCORE_WEIGHT * item.r_squared_points
         )
         item.total_score_percentage = weighted_points * 100.0
 
@@ -355,10 +346,10 @@ def evaluate_and_cache_optimal_model(
         ),
         "winning_score_percentage": winning_result.total_score_percentage,
         "score_weights": {
-            "rmse": RMSE_SCORE_WEIGHT,
-            "mae": MAE_SCORE_WEIGHT,
-            "r_squared": R_SQUARED_SCORE_WEIGHT,
-            "time": TIME_SCORE_WEIGHT,
+            "rmse": FINAL_RMSE_SCORE_WEIGHT,
+            "mae": FINAL_MAE_SCORE_WEIGHT,
+            "r_squared": FINAL_R_SQUARED_SCORE_WEIGHT,
+            "time": 0.0,
         },
         "outer_splits": outer_splits,
         "random_state": random_state,
@@ -430,8 +421,8 @@ def print_optimal_model_comparison_table(
     """Print the MMA3001-style proportional scoreboard across Curves 1–4."""
     print(
         f"\n--- Final 4-Curve Unseen-Hull Comparison (5-Fold GroupKFold | "
-        f"Weights: RMSE {RMSE_SCORE_WEIGHT:.0%}, MAE {MAE_SCORE_WEIGHT:.0%}, "
-        f"R² {R_SQUARED_SCORE_WEIGHT:.0%}, Time {TIME_SCORE_WEIGHT:.0%}) ---"
+        f"Weights: RMSE {FINAL_RMSE_SCORE_WEIGHT:.1%}, MAE {FINAL_MAE_SCORE_WEIGHT:.1%}, "
+        f"R² {FINAL_R_SQUARED_SCORE_WEIGHT:.1%}, Time 0.0%) ---"
     )
     for item in model_results:
         marker = "<-- OPTIMAL" if item.model_name == winning_model_name else ""
