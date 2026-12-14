@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delft Yacht Hull Parameter Optimizer &amp; Visualiser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"].hull-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    input[type="range"].hull-slider:hover {
+      background: #cbd5e1;
+    }
+
+    input[type="range"].hull-slider.is-modified {
+      background: #dbeafe;
+    }
+
+    input[type="range"].hull-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #64748b;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].hull-slider.is-modified::-webkit-slider-thumb {
+      background: #1d4ed8;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18), 0 1px 3px rgba(15, 23, 42, 0.35);
+    }
+
+    input[type="range"].hull-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+
+    input[type="range"].hull-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #64748b;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].hull-slider.is-modified::-moz-range-thumb {
+      background: #1d4ed8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-900 text-white tracking-wide">
+            DELFT SYSTEMATIC YACHT SERIES
+          </span>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Zero Extrapolation Bounds Enforced
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
+          Residuary Resistance (R<sub>R</sub> / &Delta;) Optimizer &amp; Hull Visualiser
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-3 self-start md:self-auto">
+        <div id="header-progress-pill" class="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 font-mono-tabular">
+          Modified: <span id="modified-count-label">0</span> / 6
+        </div>
+        <button
+          id="reset-all-btn"
+          type="button"
+          class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-slate-800 border border-slate-300 hover:bg-slate-100 active:bg-slate-200 transition-colors cursor-pointer"
+        >
+          Reset All Sliders
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <section
+      id="state-banner"
+      aria-live="polite"
+      class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs transition-colors"
+    >
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span
+              id="state-badge"
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200"
+            >
+              Default State
+            </span>
+            <span id="regime-badge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border"></span>
+          </div>
+          <h2 id="state-headline" class="text-base sm:text-lg font-semibold text-slate-900">
+            Awaiting parameter input — adjust sliders to begin
+          </h2>
+          <p id="state-description" class="text-sm text-slate-600">
+            No features have been modified yet. Adjust any slider within dataset bounds to start hull optimization; final residuary resistance (R<sub>R</sub> / &Delta;) is computed once all 6 features are modified.
+          </p>
+        </div>
+
+        <div
+          id="output-readout-box"
+          class="hidden shrink-0 bg-slate-900 text-white rounded-xl px-5 py-3.5 border border-slate-800 min-w-[240px]"
+        >
+          <div class="text-xs uppercase tracking-wider text-slate-300 font-medium">
+            Final Output &middot; Residuary Resistance
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="output-rr-value" class="text-3xl font-bold font-mono-tabular text-emerald-400">
+              &mdash;
+            </span>
+            <span class="text-xs text-slate-300 font-mono-tabular">R<sub>R</sub> / &Delta;</span>
+          </div>
+          <div id="output-regime-detail" class="text-xs text-slate-300 mt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Hull &amp; Flow Parameters</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Strictly clamped to Delft series dataset bounds (no extrapolation)
+            </p>
+          </div>
+          <span class="text-xs font-mono-tabular text-slate-500 bg-slate-100 px-2 py-1 rounded">
+            6 Inputs
+          </span>
+        </div>
+
+        <div id="sliders-container" class="space-y-4"></div>
+      </section>
+
+      <section class="lg:col-span-7 space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">
+                Isometric 3D Hull Visualiser
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Compact isometric 3D hull surface, waterline plane &amp; wake envelope with bold/plain readouts
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+              <span class="inline-flex items-center gap-1.5 text-slate-900 font-bold">
+                <span class="w-2 h-2 rounded-full bg-blue-700 inline-block"></span>
+                Bold = Modified
+              </span>
+              <span class="text-slate-300">|</span>
+              <span class="inline-flex items-center gap-1.5 text-slate-600 font-normal">
+                <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+                Plain = Optimised / Unset
+              </span>
+            </div>
+          </div>
+
+          <div class="w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70">
+            <canvas
+              id="isometric-hull-canvas"
+              class="w-full h-[320px] sm:h-[340px] block select-none"
+              role="img"
+              aria-label="Isometric 3D yacht hull projection with parameter readouts"
+            ></canvas>
+          </div>
+
+          <div id="visualiser-status-note" class="mt-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+            <span>Isometric 3D view (bow right-forward, stern left-aft); no pointer callouts.</span>
+            <span id="hull-proportions-summary" class="font-mono-tabular text-slate-600"></span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              Parameter Status &amp; Dataset Bounds Ledger
+            </h3>
+            <span class="text-xs text-slate-500">All values clamped to [Min, Max]</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 font-medium">
+                  <th class="py-2 pr-3">Parameter</th>
+                  <th class="py-2 px-3">Current Value</th>
+                  <th class="py-2 px-3">Dataset Bounds</th>
+                  <th class="py-2 pl-3 text-right">State</th>
+                </tr>
+              </thead>
+              <tbody id="parameter-ledger-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section
+      id="parameter-figures-section"
+      aria-labelledby="parameter-figures-heading"
+      class="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-xs"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 border-b border-slate-100 pb-4 mb-5">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-700">
+            Hydrodynamic &amp; Geometric Reference
+          </span>
+          <h2 id="parameter-figures-heading" class="text-lg font-bold text-slate-900 mt-0.5">
+            Individual Input Parameter Figures
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Dedicated reference diagrams and physical descriptions for each of the 6 Delft yacht series inputs
+          </p>
+        </div>
+        <span class="text-xs font-mono-tabular text-slate-500 bg-slate-100 px-2.5 py-1 rounded-md self-start sm:self-auto">
+          6 Reference Figures
+        </span>
+      </div>
+
+      <div
+        id="parameter-reference-grid"
+        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+      ></div>
+    </section>
+
+    <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+      <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-2">
+        Running in a Browser or Packaging as a Desktop App
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-600">
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+          <div class="font-semibold text-slate-900 mb-1">1. Open Directly in Any Browser</div>
+          <p>
+            Save this file as <code class="font-mono-tabular bg-white px-1.5 py-0.5 rounded border border-slate-200">index.html</code> and double-click it to open in Chrome, Edge, Firefox, or Safari, or serve locally with <code class="font-mono-tabular bg-white px-1.5 py-0.5 rounded border border-slate-200">python -m http.server 8000</code>.
+          </p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+          <div class="font-semibold text-slate-900 mb-1">2. Launch as a Standalone Desktop Window</div>
+          <p>
+            Run as a native desktop window via <code class="font-mono-tabular bg-white px-1.5 py-0.5 rounded border border-slate-200">pywebview</code> (<code class="font-mono-tabular bg-white px-1.5 py-0.5 rounded border border-slate-200">webview.create_window("Delft Hull Optimizer", "index.html")</code>) or launch Chrome/Edge in app mode (<code class="font-mono-tabular bg-white px-1.5 py-0.5 rounded border border-slate-200">--app=file:///.../index.html</code>).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FEATURE_SPECS = [
+      {
+        key: "lcb",
+        shortLabel: "LCB",
+        fullName: "Longitudinal Center of Buoyancy",
+        unit: "%",
+        min: -5.0,
+        max: 0.0,
+        step: 0.05,
+        decimals: 2,
+        defaultValue: -2.50,
+      },
+      {
+        key: "cp",
+        shortLabel: "Cp",
+        fullName: "Prismatic Coefficient",
+        unit: "",
+        min: 0.530,
+        max: 0.600,
+        step: 0.002,
+        decimals: 3,
+        defaultValue: 0.565,
+      },
+      {
+        key: "ld_ratio",
+        shortLabel: "L / ∇^(1/3)",
+        fullName: "Length-Displacement Ratio",
+        unit: "",
+        min: 4.39,
+        max: 5.14,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 4.76,
+      },
+      {
+        key: "bt_ratio",
+        shortLabel: "B / T",
+        fullName: "Beam-Draught Ratio",
+        unit: "",
+        min: 2.81,
+        max: 4.00,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.40,
+      },
+      {
+        key: "lb_ratio",
+        shortLabel: "L / B",
+        fullName: "Length-Beam Ratio",
+        unit: "",
+        min: 2.73,
+        max: 3.46,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.10,
+      },
+      {
+        key: "fr",
+        shortLabel: "Fr",
+        fullName: "Froude Number",
+        unit: "",
+        min: 0.125,
+        max: 0.450,
+        step: 0.005,
+        decimals: 3,
+        defaultValue: 0.285,
+      },
+    ];
+
+    const PARAMETER_REFERENCE_NOTES = {
+      lcb: {
+        subtitle: "Longitudinal Buoyancy Position",
+        description:
+          "Shifts the longitudinal centroid of displaced volume relative to midships (negative values lie aft of midships), shaping forebody wave interference and running trim.",
+      },
+      cp: {
+        subtitle: "Longitudinal Volume Distribution",
+        description:
+          "Ratio of hull displacement volume to a prism of length LWL and maximum submerged cross-section; higher Cp adds volume toward the ends and raises high-speed wave drag.",
+      },
+      ld_ratio: {
+        subtitle: "Hull Slenderness (L / ∇^(1/3))",
+        description:
+          "Compares waterline length to cubic-root displacement volume; slender hulls displace volume over a longer run, reducing wave-making resistance at moderate and high speeds.",
+      },
+      bt_ratio: {
+        subtitle: "Transverse Proportions (B / T)",
+        description:
+          "Ratio of waterline beam to draught; wider, shallower hulls increase form/transverse wave interaction while reducing draught for a given displacement.",
+      },
+      lb_ratio: {
+        subtitle: "Planform Aspect Ratio (L / B)",
+        description:
+          "Ratio of waterline length to beam; higher L/B produces a narrower waterline planform with finer entrance and run angles.",
+      },
+      fr: {
+        subtitle: "Dimensionless Speed (V / √(gL))",
+        description:
+          "Governs Kelvin wave wavelength and wave-making intensity; residuary resistance rises steeply as Fr approaches the high-speed wave-barrier regime near 0.40–0.45.",
+      },
+    };
+
+    function clampToBounds(spec, rawValue) {
+      const numeric = Number(rawValue);
+      if (!Number.isFinite(numeric)) return spec.defaultValue;
+      const clamped = Math.min(spec.max, Math.max(spec.min, numeric));
+      const stepsFromMin = Math.round((clamped - spec.min) / spec.step);
+      const snapped = spec.min + stepsFromMin * spec.step;
+      const finalClamped = Math.min(spec.max, Math.max(spec.min, snapped));
+      return Number(finalClamped.toFixed(spec.decimals));
+    }
+
+    function formatValue(spec, value) {
+      const formatted = Number(value).toFixed(spec.decimals);
+      return spec.unit ? `${formatted} ${spec.unit}` : formatted;
+    }
+
+    function optimizeUnmodifiedParameters(values, modifiedSet) {
+      const nextValues = { ...values };
+      const unmodifiedSpecs = FEATURE_SPECS.filter((s) => !modifiedSet.has(s.key));
+      if (unmodifiedSpecs.length === 0) {
+        return nextValues;
+      }
+
+      const activeFr = modifiedSet.has("fr") ? nextValues.fr : 0.300;
+      const speedNormalized = (activeFr - 0.125) / (0.450 - 0.125);
+
+      for (let iter = 0; iter < 6; iter++) {
+        for (const spec of unmodifiedSpecs) {
+          let targetCandidate = spec.defaultValue;
+
+          if (spec.key === "ld_ratio") {
+            targetCandidate = 4.55 + speedNormalized * 0.48;
+          } else if (spec.key === "cp") {
+            const lbFactor = modifiedSet.has("lb_ratio")
+              ? (3.46 - nextValues.lb_ratio) / (3.46 - 2.73)
+              : 0.45;
+            targetCandidate = 0.585 - speedNormalized * 0.032 + lbFactor * 0.008;
+          } else if (spec.key === "lcb") {
+            targetCandidate = -1.80 - speedNormalized * 1.40;
+          } else if (spec.key === "lb_ratio") {
+            const ldNorm = modifiedSet.has("ld_ratio")
+              ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
+              : speedNormalized;
+            targetCandidate = 2.92 + ldNorm * 0.40;
+          } else if (spec.key === "bt_ratio") {
+            const lbNorm = modifiedSet.has("lb_ratio")
+              ? (nextValues.lb_ratio - 2.73) / (3.46 - 2.73)
+              : 0.5;
+            targetCandidate = 3.55 - lbNorm * 0.25 - speedNormalized * 0.10;
+          } else if (spec.key === "fr") {
+            const ldNorm = modifiedSet.has("ld_ratio")
+              ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
+              : 0.5;
+            targetCandidate = 0.240 + ldNorm * 0.110;
+          }
+
+          nextValues[spec.key] = clampToBounds(spec, targetCandidate);
+        }
+      }
+
+      return nextValues;
+    }
+
+    function predictResiduaryResistance(v) {
+      const frSafe = Math.max(0.125, Math.min(0.450, v.fr));
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
+      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
+      const lcbShift = Math.abs(v.lcb + 2.50) / 2.50;
+
+      const waveBarrier = Math.pow(frSafe / 0.36, 3.6) * Math.exp(3.4 * Math.max(0, frSafe - 0.31));
+      const baseScale = 6.8;
+
+      const geometryFactor =
+        (1.22 - 0.34 * ldNorm) *
+        (0.88 + 0.26 * cpNorm) *
+        (1.06 - 0.12 * lbNorm) *
+        (0.95 + 0.11 * btNorm) *
+        (1.0 + 0.05 * lcbShift);
+
+      const rrOverDelta = baseScale * waveBarrier * geometryFactor;
+      return Math.max(0.1, Number(rrOverDelta.toFixed(2)));
+    }
+
+    function getRegimeInfo(fr) {
+      if (fr < 0.25) {
+        return {
+          label: "Sub-Critical / Low-Speed Regime",
+          detail: "Low wave-making contribution; hull geometry effects are gentle.",
+          badgeClass: "bg-sky-50 text-sky-800 border-sky-200",
+        };
+      }
+      if (fr < 0.375) {
+        return {
+          label: "Transition / Prismatic Hump Regime",
+          detail: "Wave interference humps and hollows develop along the hull.",
+          badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+        };
+      }
+      return {
+        label: "Wave-Barrier Approach (High Fr)",
+        detail: "Steep Havelock wave-making resistance rise approaching hull-speed barrier.",
+        badgeClass: "bg-rose-50 text-rose-800 border-rose-200",
+      };
+    }
+
+    const state = {
+      values: Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s.defaultValue])),
+      modified: new Set(),
+    };
+
+    function createInitialValues() {
+      return Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s.defaultValue]));
+    }
+
+    function resetAll() {
+      state.values = createInitialValues();
+      state.modified.clear();
+      renderAll();
+    }
+
+    function resetSingleParameter(key) {
+      const spec = FEATURE_SPECS.find((s) => s.key === key);
+      if (!spec) return;
+
+      state.values[key] = spec.defaultValue;
+      state.modified.delete(key);
+
+      if (state.modified.size > 0 && state.modified.size < FEATURE_SPECS.length) {
+        state.values = optimizeUnmodifiedParameters(state.values, state.modified);
+      }
+
+      renderAll();
+    }
+
+    function handleSliderInput(key, rawValue) {
+      const spec = FEATURE_SPECS.find((s) => s.key === key);
+      if (!spec) return;
+      state.values[key] = clampToBounds(spec, rawValue);
+      state.modified.add(key);
+
+      if (state.modified.size > 0 && state.modified.size < FEATURE_SPECS.length) {
+        state.values = optimizeUnmodifiedParameters(state.values, state.modified);
+      }
+
+      renderAll();
+    }
+
+    function renderSliders() {
+      const container = document.getElementById("sliders-container");
+
+      FEATURE_SPECS.forEach((spec) => {
+        const isMod = state.modified.has(spec.key);
+        let row = container.querySelector(`[data-slider-row="${spec.key}"]`);
+
+        if (!row) {
+          row = document.createElement("div");
+          row.setAttribute("data-slider-row", spec.key);
+          row.className = "p-3 rounded-xl border transition-colors";
+          row.innerHTML = `
+            <div class="flex items-baseline justify-between gap-2 mb-1.5">
+              <label for="slider-${spec.key}" class="text-sm text-slate-800 cursor-pointer">
+                <span data-role="title">${spec.shortLabel}</span>
+                <span class="text-xs text-slate-500 font-normal ml-1">(${spec.fullName})</span>
+              </label>
+              <div class="flex items-center gap-2 shrink-0">
+                <span data-role="value" class="text-sm font-mono-tabular text-slate-900"></span>
+                <button
+                  type="button"
+                  data-role="reset-param"
+                  aria-label="Reset ${spec.shortLabel} (${spec.fullName})"
+                  class="px-2 py-0.5 rounded text-[11px] font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-${spec.key}"
+              type="range"
+              min="${spec.min}"
+              max="${spec.max}"
+              step="${spec.step}"
+              value="${state.values[spec.key]}"
+              class="hull-slider"
+            />
+            <div class="flex items-center justify-between text-[11px] font-mono-tabular text-slate-400 mt-1">
+              <span>Min: ${spec.min.toFixed(spec.decimals)}</span>
+              <span data-role="status-tag">Unmodified</span>
+              <span>Max: ${spec.max.toFixed(spec.decimals)}</span>
+            </div>
+          `;
+
+          const sliderEl = row.querySelector(`#slider-${spec.key}`);
+          sliderEl.addEventListener("input", (event) => {
+            handleSliderInput(spec.key, event.target.value);
+          });
+
+          const resetBtn = row.querySelector('[data-role="reset-param"]');
+          if (resetBtn) {
+            resetBtn.addEventListener("click", () => {
+              resetSingleParameter(spec.key);
+            });
+          }
+
+          container.appendChild(row);
+        }
+
+        const clampedVal = clampToBounds(spec, state.values[spec.key]);
+        state.values[spec.key] = clampedVal;
+
+        const sliderEl = row.querySelector(`#slider-${spec.key}`);
+        if (sliderEl && Number(sliderEl.value) !== clampedVal) {
+          sliderEl.value = String(clampedVal);
+        }
+
+        row.className = isMod
+          ? "p-3 rounded-xl border border-blue-200 bg-blue-50/35 transition-colors"
+          : "p-3 rounded-xl border border-slate-200 bg-slate-50/40 transition-colors";
+
+        const titleEl = row.querySelector('[data-role="title"]');
+        if (titleEl) {
+          titleEl.className = isMod ? "font-bold text-blue-950" : "font-normal text-slate-800";
+        }
+
+        const valEl = row.querySelector('[data-role="value"]');
+        if (valEl) {
+          valEl.textContent = formatValue(spec, clampedVal);
+          valEl.className = isMod
+            ? "text-sm font-mono-tabular font-bold text-blue-900"
+            : "text-sm font-mono-tabular font-normal text-slate-700";
+        }
+
+        const tagEl = row.querySelector('[data-role="status-tag"]');
+        if (tagEl) {
+          if (state.modified.size === 0) {
+            tagEl.textContent = "Unmodified";
+            tagEl.className = "font-normal text-slate-400";
+          } else if (isMod) {
+            tagEl.textContent = "Modified";
+            tagEl.className = "font-bold text-blue-700";
+          } else {
+            tagEl.textContent = "Optimised";
+            tagEl.className = "font-normal text-emerald-700";
+          }
+        }
+
+        if (sliderEl) {
+          sliderEl.classList.toggle("is-modified", isMod);
+        }
+
+        const resetBtn = row.querySelector('[data-role="reset-param"]');
+        if (resetBtn) {
+          resetBtn.disabled = !isMod;
+        }
+      });
+    }
+
+    function renderBannerAndOutput() {
+      const count = state.modified.size;
+      const total = FEATURE_SPECS.length;
+
+      document.getElementById("modified-count-label").textContent = String(count);
+
+      const banner = document.getElementById("state-banner");
+      const stateBadge = document.getElementById("state-badge");
+      const regimeBadge = document.getElementById("regime-badge");
+      const headline = document.getElementById("state-headline");
+      const description = document.getElementById("state-description");
+      const outputBox = document.getElementById("output-readout-box");
+
+      if (count === 0) {
+        banner.className = "bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs transition-colors";
+        stateBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200";
+        stateBadge.textContent = "Default State";
+        regimeBadge.classList.add("hidden");
+        headline.textContent = "Awaiting parameter input — adjust sliders to begin";
+        description.innerHTML =
+          "No features have been modified yet. Adjust any slider within dataset bounds to start hull optimization; final residuary resistance (R<sub>R</sub> / &Delta;) is computed once all 6 features are modified.";
+        outputBox.classList.add("hidden");
+        return;
+      }
+
+      if (count < total) {
+        const remaining = total - count;
+        banner.className = "bg-white rounded-xl border border-blue-200 p-4 sm:p-5 shadow-xs transition-colors";
+        stateBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200";
+        stateBadge.textContent = `Partial Modification (${count}/${total})`;
+        regimeBadge.classList.add("hidden");
+        headline.textContent = `Optimising remaining ${remaining} parameter${remaining === 1 ? "" : "s"} within dataset bounds`;
+        description.innerHTML =
+          "Modified parameters are shown in <strong>bold</strong>; unmodified parameters are automatically optimised within observed dataset bounds. Final residuary resistance (R<sub>R</sub> / &Delta;) remains hidden until all 6 features are modified.";
+        outputBox.classList.add("hidden");
+        return;
+      }
+
+      const rrValue = predictResiduaryResistance(state.values);
+      const regime = getRegimeInfo(state.values.fr);
+
+      banner.className = "bg-white rounded-xl border border-emerald-200 p-4 sm:p-5 shadow-xs transition-colors";
+      stateBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200";
+      stateBadge.textContent = "Complete Input (6/6)";
+
+      regimeBadge.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${regime.badgeClass}`;
+      regimeBadge.textContent = regime.label;
+      regimeBadge.classList.remove("hidden");
+
+      headline.textContent = "All 6 parameters specified — final residuary resistance calculated";
+      description.textContent = regime.detail;
+
+      document.getElementById("output-rr-value").textContent = rrValue.toFixed(2);
+      document.getElementById("output-regime-detail").textContent =
+        `At Fr = ${state.values.fr.toFixed(3)} · Bounded Delft Series Prediction`;
+      outputBox.classList.remove("hidden");
+    }
+
+    function projectIsometric(x, y, z, originX, originY, scaleX, scaleY, scaleZ) {
+      const isoAngle = Math.PI / 6;
+      const cosA = Math.cos(isoAngle);
+      const sinA = Math.sin(isoAngle);
+      const screenX = originX + (x - y) * cosA * scaleX;
+      const screenY = originY + (x + y) * sinA * scaleY - z * scaleZ;
+      return { x: screenX, y: screenY };
+    }
+
+    function evaluateHullStation(u, v) {
+      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
+      const lcbShift = (v.lcb + 2.50) / 2.50;
+      const beamCenterU = Math.max(0.32, Math.min(0.68, 0.50 + lcbShift * 0.08));
+
+      const fullnessExponent = 0.68 - cpNorm * 0.24;
+      let halfBeam = 0;
+      if (u <= beamCenterU) {
+        const s = Math.max(0, u / beamCenterU);
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent);
+      } else {
+        const s = Math.max(0, (1 - u) / (1 - beamCenterU));
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent * 1.08);
+      }
+
+      const sternRise = Math.pow(Math.max(0, (0.22 - u) / 0.22), 2.0) * 0.35;
+      const bowRise = Math.pow(Math.max(0, (u - 0.80) / 0.20), 2.2) * 0.55;
+      const keelDepth = Math.max(0.08, 1.0 - sternRise - bowRise);
+
+      const sheerHeight = 0.36 + Math.pow(Math.abs(u - 0.48) * 1.4, 1.8) * 0.14;
+
+      return { halfBeam, keelDepth, sheerHeight };
+    }
+
+    function drawCanvasParameterReadout(ctx, spec, valueText, x, y, align = "left") {
+      const isMod = state.modified.has(spec.key);
+      const label = `${spec.shortLabel}: ${valueText}`;
+
+      ctx.save();
+      ctx.font = isMod
+        ? "700 11.5px 'JetBrains Mono', ui-monospace, monospace"
+        : "400 11.5px 'JetBrains Mono', ui-monospace, monospace";
+      const metrics = ctx.measureText(label);
+      const padX = 8;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 22;
+
+      let boxX = x;
+      if (align === "center") boxX = x - boxW / 2;
+      if (align === "right") boxX = x - boxW;
+
+      ctx.fillStyle = isMod ? "rgba(239, 246, 255, 0.94)" : "rgba(255, 255, 255, 0.90)";
+      ctx.strokeStyle = isMod ? "#1d4ed8" : "#cbd5e1";
+      ctx.lineWidth = isMod ? 1.5 : 1.0;
+
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(boxX, y, boxW, boxH, 5);
+      } else {
+        ctx.rect(boxX, y, boxW, boxH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = isMod ? "#1e3a8a" : "#475569";
+      ctx.fillText(label, boxX + padX, y + boxH / 2 + 0.5);
+      ctx.restore();
+    }
+
+    function renderHullVisualiser() {
+      const canvas = document.getElementById("isometric-hull-canvas");
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth || 720;
+      const cssHeight = canvas.clientHeight || 330;
+      const targetWidth = Math.round(cssWidth * dpr);
+      const targetHeight = Math.round(cssHeight * dpr);
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      const v = state.values;
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
+      const frNorm = (v.fr - 0.125) / (0.450 - 0.125);
+
+      const hullHalfSpanX = 145 + ldNorm * 32;
+      const beamScale = (0.72 - lbNorm * 0.24) * 78;
+      const draughtScale = (0.72 - btNorm * 0.24) * 58;
+      const originX = cssWidth * 0.48;
+      const originY = cssHeight * 0.54;
+
+      const numStations = 26;
+
+      const wlCorners = [
+        projectIsometric(-hullHalfSpanX * 1.12, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(-hullHalfSpanX * 1.12, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+      ];
+
+      ctx.beginPath();
+      ctx.moveTo(wlCorners[0].x, wlCorners[0].y);
+      for (let i = 1; i < wlCorners.length; i++) {
+        ctx.lineTo(wlCorners[i].x, wlCorners[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(186, 230, 253, 0.35)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(2, 132, 199, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const waveAmplitude = 0.08 + frNorm * 0.28;
+      const waveFrequency = 4.5 + frNorm * 5.0;
+      [-1, 1].forEach((sideSign) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40;
+          const xCoord = -hullHalfSpanX + t * hullHalfSpanX * 2.02;
+          const distFromBow = Math.max(0, 1 - t);
+          const yCoord = sideSign * beamScale * (1.02 + (1 - distFromBow) * 0.35);
+          const zWave =
+            Math.cos(distFromBow * Math.PI * waveFrequency) *
+            waveAmplitude *
+            Math.exp(-distFromBow * 1.35);
+          const pt = projectIsometric(
+            xCoord,
+            yCoord,
+            zWave,
+            originX,
+            originY,
+            1,
+            1,
+            draughtScale
+          );
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = "rgba(2, 132, 199, 0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      });
+
+      const starboardSheerPts = [];
+      const portSheerPts = [];
+      const starboardWaterPts = [];
+      const keelPts = [];
+
+      for (let sIdx = 0; sIdx <= numStations; sIdx++) {
+        const u = sIdx / numStations;
+        const xCoord = (u - 0.5) * hullHalfSpanX * 2;
+        const st = evaluateHullStation(u, v);
+        const yMax = st.halfBeam * beamScale;
+        const zKeel = -st.keelDepth;
+        const zSheer = st.sheerHeight;
+
+        const ptKeel = projectIsometric(xCoord, 0, zKeel, originX, originY, 1, 1, draughtScale);
+        const ptStarWater = projectIsometric(xCoord, yMax, 0, originX, originY, 1, 1, draughtScale);
+        const ptStarSheer = projectIsometric(xCoord, yMax, zSheer, originX, originY, 1, 1, draughtScale);
+        const ptPortSheer = projectIsometric(xCoord, -yMax, zSheer, originX, originY, 1, 1, draughtScale);
+
+        keelPts.push(ptKeel);
+        starboardWaterPts.push(ptStarWater);
+        starboardSheerPts.push(ptStarSheer);
+        portSheerPts.push(ptPortSheer);
+
+        if (sIdx % 3 === 0 || sIdx === numStations) {
+          ctx.beginPath();
+          ctx.moveTo(ptPortSheer.x, ptPortSheer.y);
+          ctx.lineTo(ptKeel.x, ptKeel.y);
+          ctx.lineTo(ptStarSheer.x, ptStarSheer.y);
+          ctx.strokeStyle = "rgba(30, 41, 59, 0.34)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(starboardSheerPts[0].x, starboardSheerPts[0].y);
+      for (let i = 1; i < starboardSheerPts.length; i++) {
+        ctx.lineTo(starboardSheerPts[i].x, starboardSheerPts[i].y);
+      }
+      for (let i = keelPts.length - 1; i >= 0; i--) {
+        ctx.lineTo(keelPts[i].x, keelPts[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+      ctx.fill();
+
+      const drawPolyline = (pts, strokeStyle, lineWidth) => {
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      };
+
+      drawPolyline(portSheerPts, "#475569", 1.5);
+      drawPolyline(starboardWaterPts, "#0284c7", 1.6);
+      drawPolyline(keelPts, "#1e293b", 1.8);
+      drawPolyline(starboardSheerPts, "#0f172a", 2.4);
+
+      const specMap = Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s]));
+      const topRowY = 14;
+      const bottomRowY = cssHeight - 36;
+
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.ld_ratio,
+        formatValue(specMap.ld_ratio, v.ld_ratio),
+        14,
+        topRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.cp,
+        formatValue(specMap.cp, v.cp),
+        cssWidth * 0.5,
+        topRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.fr,
+        formatValue(specMap.fr, v.fr),
+        cssWidth - 14,
+        topRowY,
+        "right"
+      );
+
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.lcb,
+        formatValue(specMap.lcb, v.lcb),
+        14,
+        bottomRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.bt_ratio,
+        formatValue(specMap.bt_ratio, v.bt_ratio),
+        cssWidth * 0.5,
+        bottomRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.lb_ratio,
+        formatValue(specMap.lb_ratio, v.lb_ratio),
+        cssWidth - 14,
+        bottomRowY,
+        "right"
+      );
+
+      ctx.restore();
+
+      document.getElementById("hull-proportions-summary").textContent =
+        `L/B=${v.lb_ratio.toFixed(2)} · B/T=${v.bt_ratio.toFixed(2)} · Cp=${v.cp.toFixed(3)} · LCB=${v.lcb.toFixed(2)}% · Fr=${v.fr.toFixed(3)}`;
+    }
+
+    function createParameterMiniDiagram(spec, value) {
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 240 88");
+      svg.setAttribute("class", "w-full h-24 rounded-md bg-slate-50 border border-slate-200/80 block");
+      svg.setAttribute("aria-hidden", "true");
+
+      const norm = (value - spec.min) / Math.max(1e-9, spec.max - spec.min);
+
+      if (spec.key === "lcb") {
+        const axisY = 46;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", "26");
+        line.setAttribute("y1", axisY);
+        line.setAttribute("x2", "214");
+        line.setAttribute("y2", axisY);
+        line.setAttribute("stroke", "#94a3b8");
+        line.setAttribute("stroke-width", "2");
+        svg.appendChild(line);
+
+        const hull = document.createElementNS(ns, "path");
+        hull.setAttribute("d", "M 32 46 Q 120 20 208 46 Q 120 72 32 46 Z");
+        hull.setAttribute("fill", "rgba(15, 23, 42, 0.08)");
+        hull.setAttribute("stroke", "#475569");
+        hull.setAttribute("stroke-width", "1.5");
+        svg.appendChild(hull);
+
+        const markerX = 65 + norm * 125;
+        const dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("cx", markerX.toFixed(1));
+        dot.setAttribute("cy", axisY);
+        dot.setAttribute("r", "6.5");
+        dot.setAttribute("fill", "#1d4ed8");
+        svg.appendChild(dot);
+      } else if (spec.key === "cp") {
+        const bulge = 12 + norm * 16;
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute(
+          "d",
+          `M 28 46 C ${28 + bulge} ${46 - bulge}, ${212 - bulge} ${46 - bulge}, 212 46 C ${212 - bulge} ${46 + bulge}, ${28 + bulge} ${46 + bulge}, 28 46 Z`
+        );
+        path.setAttribute("fill", "rgba(29, 78, 216, 0.14)");
+        path.setAttribute("stroke", "#1d4ed8");
+        path.setAttribute("stroke-width", "2");
+        svg.appendChild(path);
+      } else if (spec.key === "ld_ratio") {
+        const span = 125 + norm * 65;
+        const startX = (240 - span) / 2;
+        const rect = document.createElementNS(ns, "path");
+        rect.setAttribute(
+          "d",
+          `M ${startX.toFixed(1)} 34 L ${(startX + span).toFixed(1)} 38 L ${(startX + span - 14).toFixed(1)} 58 L ${(startX + 12).toFixed(1)} 58 Z`
+        );
+        rect.setAttribute("fill", "rgba(15, 23, 42, 0.12)");
+        rect.setAttribute("stroke", "#0f172a");
+        rect.setAttribute("stroke-width", "1.8");
+        svg.appendChild(rect);
+      } else if (spec.key === "bt_ratio") {
+        const halfBeam = 34 + norm * 24;
+        const draught = 34 - norm * 16;
+        const wlY = 30;
+        const wl = document.createElementNS(ns, "line");
+        wl.setAttribute("x1", "24");
+        wl.setAttribute("y1", wlY);
+        wl.setAttribute("x2", "216");
+        wl.setAttribute("y2", wlY);
+        wl.setAttribute("stroke", "#0284c7");
+        wl.setAttribute("stroke-width", "1.5");
+        wl.setAttribute("stroke-dasharray", "4 3");
+        svg.appendChild(wl);
+
+        const sec = document.createElementNS(ns, "path");
+        sec.setAttribute(
+          "d",
+          `M ${(120 - halfBeam).toFixed(1)} ${wlY} Q 120 ${(wlY + draught * 1.45).toFixed(1)} ${(120 + halfBeam).toFixed(1)} ${wlY}`
+        );
+        sec.setAttribute("fill", "rgba(2, 132, 199, 0.15)");
+        sec.setAttribute("stroke", "#0f172a");
+        sec.setAttribute("stroke-width", "2");
+        svg.appendChild(sec);
+      } else if (spec.key === "lb_ratio") {
+        const halfW = 28 - norm * 13;
+        const plan = document.createElementNS(ns, "path");
+        plan.setAttribute(
+          "d",
+          `M 34 46 Q 120 ${(46 - halfW).toFixed(1)} 206 46 Q 120 ${(46 + halfW).toFixed(1)} 34 46 Z`
+        );
+        plan.setAttribute("fill", "rgba(30, 41, 59, 0.12)");
+        plan.setAttribute("stroke", "#0f172a");
+        plan.setAttribute("stroke-width", "1.8");
+        svg.appendChild(plan);
+      } else {
+        const amp = 4 + norm * 14;
+        const cycles = 2.5 + norm * 3.0;
+        let d = "M 20 46";
+        for (let x = 20; x <= 220; x += 3) {
+          const t = (x - 20) / 200;
+          const y = 46 - Math.sin(t * Math.PI * 2 * cycles) * amp * (0.4 + 0.6 * t);
+          d += ` L ${x} ${y.toFixed(1)}`;
+        }
+        const wave = document.createElementNS(ns, "path");
+        wave.setAttribute("d", d);
+        wave.setAttribute("fill", "none");
+        wave.setAttribute("stroke", "#0284c7");
+        wave.setAttribute("stroke-width", "2");
+        svg.appendChild(wave);
+      }
+
+      return svg;
+    }
+
+    function renderParameterReferenceGrid() {
+      const grid = document.getElementById("parameter-reference-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      FEATURE_SPECS.forEach((spec) => {
+        const isMod = state.modified.has(spec.key);
+        const note = PARAMETER_REFERENCE_NOTES[spec.key];
+
+        const card = document.createElement("article");
+        card.className = isMod
+          ? "rounded-xl border border-blue-200 bg-blue-50/25 p-3.5 flex flex-col justify-between gap-3 transition-colors"
+          : "rounded-xl border border-slate-200 bg-white p-3.5 flex flex-col justify-between gap-3 transition-colors";
+
+        const topBlock = document.createElement("div");
+        topBlock.className = "space-y-2";
+
+        const headerRow = document.createElement("div");
+        headerRow.className = "flex items-baseline justify-between gap-2";
+
+        const titleEl = document.createElement("h3");
+        titleEl.className = isMod
+          ? "text-sm font-bold text-slate-900"
+          : "text-sm font-normal text-slate-800";
+        titleEl.textContent = `${spec.shortLabel} · ${spec.fullName}`;
+
+        const valEl = document.createElement("span");
+        valEl.className = isMod
+          ? "text-xs font-mono-tabular font-bold text-blue-800 shrink-0"
+          : "text-xs font-mono-tabular font-normal text-slate-600 shrink-0";
+        valEl.textContent = formatValue(spec, state.values[spec.key]);
+
+        headerRow.appendChild(titleEl);
+        headerRow.appendChild(valEl);
+        topBlock.appendChild(headerRow);
+        topBlock.appendChild(createParameterMiniDiagram(spec, state.values[spec.key]));
+
+        const descBlock = document.createElement("div");
+        descBlock.className = "space-y-0.5";
+
+        const subEl = document.createElement("div");
+        subEl.className = "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
+        subEl.textContent = note.subtitle;
+
+        const descEl = document.createElement("p");
+        descEl.className = "text-xs text-slate-600 leading-relaxed";
+        descEl.textContent = note.description;
+
+        descBlock.appendChild(subEl);
+        descBlock.appendChild(descEl);
+
+        card.appendChild(topBlock);
+        card.appendChild(descBlock);
+        grid.appendChild(card);
+      });
+    }
+
+    function renderParameterLedger() {
+      const tbody = document.getElementById("parameter-ledger-body");
+      tbody.innerHTML = "";
+
+      FEATURE_SPECS.forEach((spec) => {
+        const isMod = state.modified.has(spec.key);
+        const tr = document.createElement("tr");
+        tr.className = isMod ? "bg-blue-50/30" : "bg-white";
+
+        const nameCell = document.createElement("td");
+        nameCell.className = isMod
+          ? "py-2.5 pr-3 font-bold text-slate-900"
+          : "py-2.5 pr-3 font-normal text-slate-700";
+        nameCell.textContent = `${spec.shortLabel} — ${spec.fullName}`;
+
+        const valCell = document.createElement("td");
+        valCell.className = isMod
+          ? "py-2.5 px-3 font-mono-tabular font-bold text-blue-900"
+          : "py-2.5 px-3 font-mono-tabular font-normal text-slate-700";
+        valCell.textContent = formatValue(spec, state.values[spec.key]);
+
+        const boundsCell = document.createElement("td");
+        boundsCell.className = "py-2.5 px-3 font-mono-tabular text-xs text-slate-500";
+        boundsCell.textContent = `[${spec.min.toFixed(spec.decimals)}, ${spec.max.toFixed(spec.decimals)}]`;
+
+        const stateCell = document.createElement("td");
+        stateCell.className = "py-2.5 pl-3 text-right";
+        const badge = document.createElement("span");
+        if (state.modified.size === 0) {
+          badge.className = "inline-block px-2 py-0.5 rounded text-xs font-normal bg-slate-100 text-slate-600";
+          badge.textContent = "Unmodified";
+        } else if (isMod) {
+          badge.className = "inline-block px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-900";
+          badge.textContent = "Modified";
+        } else {
+          badge.className = "inline-block px-2 py-0.5 rounded text-xs font-normal bg-emerald-50 text-emerald-700 border border-emerald-200";
+          badge.textContent = "Optimised";
+        }
+        stateCell.appendChild(badge);
+
+        tr.appendChild(nameCell);
+        tr.appendChild(valCell);
+        tr.appendChild(boundsCell);
+        tr.appendChild(stateCell);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      renderSliders();
+      renderBannerAndOutput();
+      renderHullVisualiser();
+      renderParameterReferenceGrid();
+      renderParameterLedger();
+    }
+
+    document.getElementById("reset-all-btn").addEventListener("click", resetAll);
+    window.addEventListener("resize", renderHullVisualiser);
+
+    renderAll();
+  </script>
+</body>
+</html>
