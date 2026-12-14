@@ -30,6 +30,7 @@ from src.model_selection import (  # noqa: E402
     run_and_cache_model_selection,
     selected_model,
 )
+from src.optimal_model import load_optimal_model_metadata  # noqa: E402
 from src.pgnn_model import PhysicsGuidedNeuralNetwork  # noqa: E402
 from src.phys_model import HavelockPhysicsModel  # noqa: E402
 
@@ -135,6 +136,84 @@ def plot_curve_three_parity_grid(
 
     figure.suptitle(
         "Curve 3 Candidate Benchmark: Tuned Log-Target Regressors (Unseen Hull Inner-CV)",
+        fontsize=12.5,
+        fontweight="bold",
+    )
+    figure.tight_layout()
+
+    if output_path is not None:
+        destination = Path(output_path)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(destination, dpi=300)
+
+    if show_plot:
+        plt.show()
+
+    return figure
+
+
+def plot_optimal_model_parity_grid(
+    actual_targets: np.ndarray,
+    model_records: list[dict[str, Any]],
+    winning_model_name: str,
+    output_path: str | Path | None = None,
+    show_plot: bool = False,
+) -> plt.Figure:
+    """Plot a 2x2 Actual vs. Predicted parity grid across Curves 1–4 from optimal_model.json."""
+    figure, axes = plt.subplots(2, 2, figsize=(12.2, 9.2), dpi=150)
+    flattened_axes = axes.flatten()
+
+    min_target = float(np.min(actual_targets))
+    max_target = float(np.max(actual_targets))
+
+    for index, record in enumerate(model_records):
+        axis = flattened_axes[index]
+        model_name = str(record["model_name"])
+        predictions = np.asarray(
+            [
+                np.nan if value is None else float(value)
+                for value in record["oof_predictions"]
+            ],
+            dtype=float,
+        )
+        finite_mask = np.isfinite(predictions)
+        is_optimal = model_name == winning_model_name
+
+        if np.any(finite_mask):
+            axis.scatter(
+                actual_targets[finite_mask],
+                predictions[finite_mask],
+                alpha=0.58,
+                s=28,
+                color="purple" if is_optimal else "steelblue",
+            )
+
+        axis.plot(
+            [min_target, max_target],
+            [min_target, max_target],
+            color="red",
+            linestyle="--",
+            linewidth=1.3,
+        )
+        axis.set_xlabel("Actual $R_R / \\Delta$", fontsize=9.5)
+        axis.set_ylabel("Predicted $R_R / \\Delta$", fontsize=9.5)
+        axis.grid(True, linestyle="--", linewidth=0.45, alpha=0.5)
+
+        rmse_val = float(record["root_mean_squared_error"])
+        r2_val = float(record["r_squared_value"])
+        score_val = float(record["total_score_percentage"])
+        title_suffix = " [OPTIMAL]" if is_optimal else ""
+
+        axis.set_title(
+            f"{model_name}{title_suffix}\n"
+            f"RMSE: {rmse_val:.3f} | R²: {r2_val:.3f} | Score: {score_val:.2f}%",
+            fontsize=9.6,
+            color="green" if is_optimal else "black",
+            fontweight="bold" if is_optimal else "normal",
+        )
+
+    figure.suptitle(
+        "Final 4-Curve Unseen-Hull Comparison (5-Fold GroupKFold OOF Parity)",
         fontsize=12.5,
         fontweight="bold",
     )
@@ -271,30 +350,43 @@ if __name__ == "__main__":
         interior_froude_mask.iloc[first_train_indices].to_numpy()
     ]
 
-    # Ensure Curve 3 selection cache includes OOF parity predictions for plotting
-    cached_metadata = load_selected_model_metadata(auto_run_if_missing=True)
-    if "inner_oof_targets" not in cached_metadata or "oof_predictions" not in cached_metadata[
-        "all_family_results"
-    ][0]:
+    # Figure 1: Curve 3 2x4 candidate benchmark parity grid
+    curve_three_metadata = load_selected_model_metadata(auto_run_if_missing=True)
+    if "inner_oof_targets" not in curve_three_metadata or "oof_predictions" not in (
+        curve_three_metadata["all_family_results"][0]
+    ):
         run_and_cache_model_selection(
             training_features=feature_dataframe.iloc[first_train_indices],
             training_targets=target_series.iloc[first_train_indices],
             training_hull_groups=hull_group_series.iloc[first_train_indices],
         )
-        cached_metadata = load_selected_model_metadata(auto_run_if_missing=False)
+        curve_three_metadata = load_selected_model_metadata(auto_run_if_missing=False)
 
-    # Figure 1: Curve 3 2x4 candidate benchmark parity grid
     parity_output_path = DEFAULT_FIGURES_DIRECTORY / "curve3_model_selection_grid.png"
     plot_curve_three_parity_grid(
-        actual_targets=np.asarray(cached_metadata["inner_oof_targets"], dtype=float),
-        family_records=cached_metadata["all_family_results"],
-        winning_family_name=cached_metadata["winning_model_family"],
+        actual_targets=np.asarray(
+            curve_three_metadata["inner_oof_targets"], dtype=float
+        ),
+        family_records=curve_three_metadata["all_family_results"],
+        winning_family_name=curve_three_metadata["winning_model_family"],
         output_path=parity_output_path,
         show_plot=False,
     )
     print(f"Saved Curve 3 parity grid to: {parity_output_path}")
 
-    # Fit Curves 1, 2, 3, and 4 on Fold 0 training hulls
+    # Figure 2: Final 4-Curve 2x2 OOF parity grid from optimal_model.json
+    optimal_metadata = load_optimal_model_metadata(auto_run_if_missing=True)
+    optimal_parity_path = DEFAULT_FIGURES_DIRECTORY / "optimal_model_parity_grid.png"
+    plot_optimal_model_parity_grid(
+        actual_targets=np.asarray(optimal_metadata["oof_targets"], dtype=float),
+        model_records=optimal_metadata["all_model_results"],
+        winning_model_name=optimal_metadata["winning_model_name"],
+        output_path=optimal_parity_path,
+        show_plot=False,
+    )
+    print(f"Saved 4-curve optimal parity grid to: {optimal_parity_path}")
+
+    # Figure 3: Unseen-hull Froude sweep comparison across Curves 1–4
     curve_one_model = HavelockPhysicsModel(fit_in_log_space=True).fit(
         feature_dataframe.iloc[first_train_indices],
         target_series.iloc[first_train_indices],
@@ -306,7 +398,7 @@ if __name__ == "__main__":
             interior_froude_mask.iloc[first_train_indices].to_numpy()
         ],
     )
-    curve_three_winner_name = cached_metadata["winning_model_family"]
+    curve_three_winner_name = curve_three_metadata["winning_model_family"]
     curve_three_model = clone(selected_model()).fit(
         feature_dataframe.iloc[first_train_indices],
         target_series.iloc[first_train_indices],
