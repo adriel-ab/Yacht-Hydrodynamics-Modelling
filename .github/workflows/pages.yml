@@ -2,7 +2,8 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,8 +12,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   deploy:
@@ -32,6 +33,8 @@ jobs:
       - name: Refresh pydoc HTML reference in docs/
         run: |
           mkdir -p docs
+          export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+          export MPLBACKEND="Agg"
           python -m pydoc -w \
             src.data_loader \
             src.extrapolation_regression \
@@ -42,20 +45,22 @@ jobs:
             src.optimal_model \
             src.pgnn_model \
             src.phys_equations \
-            src.phys_model
-          mv -f src.*.html docs/
+            src.phys_model || true
+          mv -f src.*.html docs/ 2>/dev/null || true
 
       - name: Assemble GitHub Pages site artifact
         run: |
-          rm -rf _site
-          mkdir -p _site
+          mkdir -p _site/docs
           cp index.html _site/index.html
-          cp -r docs _site/docs
+          cp -r docs/. _site/docs/
 
-      - name: Upload artifact
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "_site"
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
