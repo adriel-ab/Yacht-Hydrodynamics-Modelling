@@ -5,193 +5,182 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Delft Yacht Hull Parameter Optimizer &amp; Visualiser</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    * {
+      border-radius: 0 !important;
     }
 
-    .font-mono-tabular {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       font-variant-numeric: tabular-nums;
+      background-color: #f0f0f0;
+      color: #111111;
     }
 
-    /* Custom crisp range slider styling for engineering workbench feel */
+    /* Raw native browser range slider with minimal utilitarian styling */
     input[type="range"].hull-slider {
-      -webkit-appearance: none;
-      appearance: none;
       width: 100%;
-      height: 7px;
-      border-radius: 9999px;
-      background: #e2e8f0;
-      outline: none;
       cursor: pointer;
-      transition: background 0.15s ease;
-    }
-
-    input[type="range"].hull-slider:hover {
-      background: #cbd5e1;
+      accent-color: #555555;
     }
 
     input[type="range"].hull-slider.is-modified {
-      background: #cbd5e1;
-    }
-
-    input[type="range"].hull-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #64748b;
-      border: 2px solid #ffffff;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
-    }
-
-    input[type="range"].hull-slider.is-modified::-webkit-slider-thumb {
-      background: #0f172a;
-    }
-
-    input[type="range"].hull-slider::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #64748b;
-      border: 2px solid #ffffff;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
-    }
-
-    input[type="range"].hull-slider.is-modified::-moz-range-thumb {
-      background: #0f172a;
+      accent-color: #0000cc;
     }
   </style>
 </head>
-<body class="bg-white text-slate-900 antialiased min-h-screen flex flex-col">
-  <!-- Minimal Header -->
-  <header class="border-b border-slate-200 bg-white">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+<body class="min-h-screen flex flex-col text-xs sm:text-sm">
+  <!-- Plain Top Bar -->
+  <header class="bg-white border-b border-black">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
       <div>
-        <h1 class="text-lg sm:text-xl font-semibold text-slate-900">
-          Delft Yacht Residuary Resistance (R<sub>R</sub> / &Delta;)
+        <div class="text-[11px] text-neutral-600">
+          [DELFT SYSTEMATIC YACHT SERIES] [BOUNDS ENFORCED: NO EXTRAPOLATION]
+        </div>
+        <h1 class="text-base sm:text-lg font-bold text-black mt-0.5">
+          Residuary Resistance (R<sub>R</sub> / &Delta;) Optimizer &amp; Hull Visualiser
         </h1>
-        <p class="text-xs text-slate-500 mt-0.5">
-          Bounded hull &amp; flow parameter optimizer
-        </p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <span class="text-xs font-mono-tabular text-slate-600">
+      <div class="flex items-center gap-2 self-start md:self-auto">
+        <div id="header-progress-pill" class="px-2.5 py-1 bg-[#eaeaea] border border-black text-xs">
           Modified: <span id="modified-count-label">0</span> / 6
-        </span>
+        </div>
         <button
           id="reset-all-btn"
           type="button"
-          class="px-3 py-1.5 rounded-md text-xs font-medium bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer"
+          class="px-3 py-1 text-xs font-bold bg-[#e2e2e2] text-black border border-black hover:bg-[#d2d2d2] active:bg-[#bdbdbd] cursor-pointer"
         >
-          Reset All
+          [Reset All Sliders]
         </button>
       </div>
     </div>
   </header>
 
   <!-- Main Workspace -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <!-- Plain Status & Output Strip -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Status & Output Box -->
     <section
       id="state-banner"
       aria-live="polite"
-      class="rounded-lg border border-slate-200 bg-slate-50/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+      class="bg-white border border-black p-3 sm:p-4"
     >
-      <div class="space-y-1">
-        <div class="flex items-center gap-2 text-xs text-slate-500">
-          <span id="state-badge" class="font-medium text-slate-700">Default</span>
-          <span id="regime-badge" class="hidden"></span>
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap text-xs">
+            <span
+              id="state-badge"
+              class="px-1.5 py-0.5 bg-[#eaeaea] text-black border border-black font-bold"
+            >
+              [DEFAULT STATE]
+            </span>
+            <span id="regime-badge" class="hidden px-1.5 py-0.5 border border-black text-xs"></span>
+          </div>
+          <h2 id="state-headline" class="text-sm sm:text-base font-bold text-black">
+            Awaiting parameter input — adjust sliders to begin
+          </h2>
+          <p id="state-description" class="text-xs text-neutral-700 leading-relaxed">
+            No features have been modified yet. Adjust any slider within dataset bounds to start hull optimization; final residuary resistance (R<sub>R</sub> / &Delta;) is computed once all 6 features are modified.
+          </p>
         </div>
-        <h2 id="state-headline" class="text-sm sm:text-base font-medium text-slate-900">
-          Adjust sliders to begin
-        </h2>
-        <p id="state-description" class="text-xs sm:text-sm text-slate-600">
-          Residuary resistance (R<sub>R</sub> / &Delta;) is shown once all 6 inputs are modified.
-        </p>
-      </div>
 
-      <!-- Final Output Readout (Hidden until 6/6 modified) -->
-      <div
-        id="output-readout-box"
-        class="hidden shrink-0 rounded-lg border border-slate-300 bg-white px-4 py-3 min-w-[200px]"
-      >
-        <div class="text-[11px] uppercase tracking-wide text-slate-500">
-          Residuary Resistance
+        <!-- Output Readout Box (Shows live estimate as soon as >=1 input is modified) -->
+        <div
+          id="output-readout-box"
+          class="hidden shrink-0 bg-[#181818] text-white px-4 py-2.5 border border-black min-w-[240px]"
+        >
+          <div id="output-readout-label" class="text-[11px] uppercase text-neutral-300">
+            Final Output :: Residuary Resistance
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="output-rr-value" class="text-2xl sm:text-3xl font-bold text-[#7CFC00]">
+              &mdash;
+            </span>
+            <span class="text-xs text-neutral-300">R<sub>R</sub> / &Delta;</span>
+          </div>
+          <div id="output-regime-detail" class="text-[11px] text-neutral-300 mt-1"></div>
         </div>
-        <div class="flex items-baseline gap-1.5 mt-0.5">
-          <span id="output-rr-value" class="text-2xl font-bold font-mono-tabular text-slate-900">
-            &mdash;
-          </span>
-          <span class="text-xs text-slate-500 font-mono-tabular">R<sub>R</sub> / &Delta;</span>
-        </div>
-        <div id="output-regime-detail" class="text-[11px] text-slate-500 mt-0.5"></div>
       </div>
     </section>
 
-    <!-- Two-Column Layout: Sliders Left, Visualiser & Table Right -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Two-Column Layout: Sliders Left, Hull Visualiser & Table Right -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Left Column: 6 Bounded Input Sliders -->
-      <section class="lg:col-span-5 rounded-lg border border-slate-200 p-4 space-y-3">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-          <h2 class="text-sm font-semibold text-slate-900">Parameters</h2>
-          <span class="text-xs text-slate-400">Dataset bounds enforced</span>
+      <section class="lg:col-span-5 bg-white border border-black">
+        <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex items-center justify-between">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-black uppercase">Hull &amp; Flow Parameters</h2>
+            <p class="text-[11px] text-neutral-600">
+              Clamped to Delft series bounds [min, max]
+            </p>
+          </div>
+          <span class="text-xs text-black border border-black bg-white px-1.5 py-0.5">
+            6 INPUTS
+          </span>
         </div>
 
-        <div id="sliders-container" class="space-y-3">
+        <div id="sliders-container" class="p-3 space-y-2.5">
           <!-- Sliders injected by JavaScript -->
         </div>
       </section>
 
-      <!-- Right Column: Isometric Hull Visualiser & Ledger -->
-      <section class="lg:col-span-7 space-y-6">
-        <div class="rounded-lg border border-slate-200 p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">
-              Hull Geometry Preview
-            </h2>
-            <span class="text-xs text-slate-500">
-              <strong class="text-slate-900">Bold</strong> = Modified &middot; Plain = Optimised / Unset
-            </span>
+      <!-- Right Column: Wireframe Isometric Hull Visualiser & Parameter Ledger -->
+      <section class="lg:col-span-7 space-y-4">
+        <div class="bg-white border border-black">
+          <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+            <div>
+              <h2 class="text-xs sm:text-sm font-bold text-black uppercase">
+                Isometric 3D Hull Wireframe
+              </h2>
+              <p class="text-[11px] text-neutral-600">
+                Hull ribs, waterline plane &amp; wake profile (no pointer lines)
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 text-[11px] bg-white border border-black px-2 py-1">
+              <span class="text-[#0000cc] font-bold">BOLD = Modified</span>
+              <span class="text-neutral-400">|</span>
+              <span class="text-neutral-700 font-normal">Plain = Optimised / Unset</span>
+            </div>
           </div>
 
-          <div class="w-full overflow-hidden rounded-md border border-slate-200 bg-slate-50">
-            <canvas
-              id="isometric-hull-canvas"
-              class="w-full h-[300px] sm:h-[320px] block select-none"
-              role="img"
-              aria-label="Isometric 3D yacht hull projection with parameter readouts"
-            ></canvas>
-          </div>
+          <div class="p-3">
+            <div class="w-full overflow-hidden border border-black bg-white">
+              <canvas
+                id="isometric-hull-canvas"
+                class="w-full h-[310px] sm:h-[330px] block select-none"
+                role="img"
+                aria-label="Isometric 3D yacht hull projection with parameter readouts"
+              ></canvas>
+            </div>
 
-          <div id="visualiser-status-note" class="mt-2.5 text-xs text-slate-500 flex items-center justify-between">
-            <span>Isometric projection</span>
-            <span id="hull-proportions-summary" class="font-mono-tabular"></span>
+            <div id="visualiser-status-note" class="mt-2 text-[11px] text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+              <span>View: isometric 30deg (bow right-forward, stern left-aft)</span>
+              <span id="hull-proportions-summary" class="text-black"></span>
+            </div>
           </div>
         </div>
 
-        <!-- Plain Parameter Ledger -->
-        <div class="rounded-lg border border-slate-200 p-4">
-          <h3 class="text-sm font-semibold text-slate-900 mb-2.5">
-            Parameter Bounds
-          </h3>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
+        <!-- Parameter State & Dataset Bounds Table -->
+        <div class="bg-white border border-black">
+          <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-black uppercase">
+              Parameter Status &amp; Dataset Bounds Ledger
+            </h3>
+            <span class="text-[11px] text-neutral-600">[Min, Max] Clamped</span>
+          </div>
+
+          <div class="p-3 overflow-x-auto">
+            <table class="w-full text-left border-collapse border border-black text-xs">
               <thead>
-                <tr class="border-b border-slate-200 text-slate-500">
-                  <th class="py-2 pr-3 font-medium">Parameter</th>
-                  <th class="py-2 px-3 font-medium">Value</th>
-                  <th class="py-2 px-3 font-medium">Bounds</th>
-                  <th class="py-2 pl-3 text-right font-medium">State</th>
+                <tr class="bg-[#f2f2f2] border-b border-black text-black">
+                  <th class="py-1.5 px-2 border-r border-black">Parameter</th>
+                  <th class="py-1.5 px-2 border-r border-black">Current</th>
+                  <th class="py-1.5 px-2 border-r border-black">Bounds</th>
+                  <th class="py-1.5 px-2 text-right">State</th>
                 </tr>
               </thead>
-              <tbody id="parameter-ledger-body" class="divide-y divide-slate-100">
+              <tbody id="parameter-ledger-body" class="divide-y divide-neutral-400">
                 <!-- Rows populated via JS -->
               </tbody>
             </table>
@@ -199,12 +188,97 @@
         </div>
       </section>
     </div>
+
+    <!-- Bottom Reference Section: 6 Individual Input Parameter Figures -->
+    <section
+      id="parameter-figures-section"
+      aria-labelledby="parameter-figures-heading"
+      class="bg-white border border-black"
+    >
+      <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+        <div>
+          <h2 id="parameter-figures-heading" class="text-xs sm:text-sm font-bold text-black uppercase">
+            Individual Input Parameter Figures (6 Reference Diagrams)
+          </h2>
+          <p class="text-[11px] text-neutral-600">
+            Schematic diagrams and hydrodynamic notes for each Delft series input
+          </p>
+        </div>
+        <span class="text-[11px] bg-white border border-black px-2 py-0.5 self-start sm:self-auto">
+          FIG 1..6
+        </span>
+      </div>
+
+      <div
+        id="parameter-reference-grid"
+        class="p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+      >
+        <!-- 6 individual parameter reference cards populated via JavaScript -->
+      </div>
+    </section>
   </main>
 
   <script>
-// ... existing code ... -->
+    /**
+     * Delft Systematic Yacht Hull Series parameter definitions strictly bounded
+     * to observed dataset ranges to prevent extrapolation.
+     */
     const FEATURE_SPECS = [
-// ... existing code ... -->
+      {
+        key: "lcb",
+        shortLabel: "LCB",
+        fullName: "Longitudinal Center of Buoyancy",
+        unit: "%",
+        min: -5.0,
+        max: 0.0,
+        step: 0.05,
+        decimals: 2,
+        defaultValue: -2.50,
+      },
+      {
+        key: "cp",
+        shortLabel: "Cp",
+        fullName: "Prismatic Coefficient",
+        unit: "",
+        min: 0.530,
+        max: 0.600,
+        step: 0.002,
+        decimals: 3,
+        defaultValue: 0.565,
+      },
+      {
+        key: "ld_ratio",
+        shortLabel: "L / \u2207^(1/3)",
+        fullName: "Length-Displacement Ratio",
+        unit: "",
+        min: 4.39,
+        max: 5.14,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 4.76,
+      },
+      {
+        key: "bt_ratio",
+        shortLabel: "B / T",
+        fullName: "Beam-Draught Ratio",
+        unit: "",
+        min: 2.81,
+        max: 4.00,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.40,
+      },
+      {
+        key: "lb_ratio",
+        shortLabel: "L / B",
+        fullName: "Length-Beam Ratio",
+        unit: "",
+        min: 2.73,
+        max: 3.46,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.10,
+      },
       {
         key: "fr",
         shortLabel: "Fr",
@@ -219,10 +293,262 @@
     ];
 
     /**
+     * Hydrodynamic and geometric descriptions for each input feature in the
+     * 6-card reference gallery at the bottom of the page.
+     */
+    const PARAMETER_REFERENCE_NOTES = {
+      lcb: {
+        subtitle: "Longitudinal Buoyancy Position",
+        description:
+          "Shifts the longitudinal centroid of displaced volume relative to midships (negative values lie aft of midships), shaping forebody wave interference and running trim.",
+      },
+      cp: {
+        subtitle: "Longitudinal Volume Distribution",
+        description:
+          "Ratio of hull displacement volume to a prism of length LWL and maximum submerged cross-section; higher Cp adds volume toward the ends and raises high-speed wave drag.",
+      },
+      ld_ratio: {
+        subtitle: "Hull Slenderness (L / \u2207^(1/3))",
+        description:
+          "Compares waterline length to cubic-root displacement volume; slender hulls displace volume over a longer run, reducing wave-making resistance at moderate and high speeds.",
+      },
+      bt_ratio: {
+        subtitle: "Transverse Proportions (B / T)",
+        description:
+          "Ratio of waterline beam to draught; wider, shallower hulls increase form/transverse wave interaction while reducing draught for a given displacement.",
+      },
+      lb_ratio: {
+        subtitle: "Planform Aspect Ratio (L / B)",
+        description:
+          "Ratio of waterline length to beam; higher L/B produces a narrower waterline planform with finer entrance and run angles.",
+      },
+      fr: {
+        subtitle: "Dimensionless Speed (V / \u221A(gL))",
+        description:
+          "Governs Kelvin wave wavelength and wave-making intensity; residuary resistance rises steeply as Fr approaches the high-speed wave-barrier regime near 0.40\u20130.45.",
+      },
+    };
+
+    /**
      * Clamp any numeric value strictly to [min, max] and snap to step increments.
      */
     function clampToBounds(spec, rawValue) {
-// ... existing code ... -->
+      const numeric = Number(rawValue);
+      if (!Number.isFinite(numeric)) return spec.defaultValue;
+      const clamped = Math.min(spec.max, Math.max(spec.min, numeric));
+      const stepsFromMin = Math.round((clamped - spec.min) / spec.step);
+      const snapped = spec.min + stepsFromMin * spec.step;
+      const finalClamped = Math.min(spec.max, Math.max(spec.min, snapped));
+      return Number(finalClamped.toFixed(spec.decimals));
+    }
+
+    function formatValue(spec, value) {
+      const formatted = Number(value).toFixed(spec.decimals);
+      return spec.unit ? `${formatted} ${spec.unit}` : formatted;
+    }
+
+    /**
+     * Deterministic physics-guided parameter optimization for unmodified features
+     * when 1..5 of the 6 features have been modified by the user.
+     */
+    function optimizeUnmodifiedParameters(values, modifiedSet) {
+      const nextValues = { ...values };
+      const unmodifiedSpecs = FEATURE_SPECS.filter((s) => !modifiedSet.has(s.key));
+      if (unmodifiedSpecs.length === 0) {
+        return nextValues;
+      }
+
+      const activeFr = modifiedSet.has("fr") ? nextValues.fr : 0.300;
+      const speedNormalized = (activeFr - 0.125) / (0.450 - 0.125);
+
+      for (let iter = 0; iter < 6; iter++) {
+        for (const spec of unmodifiedSpecs) {
+          let targetCandidate = spec.defaultValue;
+
+          if (spec.key === "ld_ratio") {
+            targetCandidate = 4.55 + speedNormalized * 0.48;
+          } else if (spec.key === "cp") {
+            const lbFactor = modifiedSet.has("lb_ratio")
+              ? (3.46 - nextValues.lb_ratio) / (3.46 - 2.73)
+              : 0.45;
+            targetCandidate = 0.585 - speedNormalized * 0.032 + lbFactor * 0.008;
+          } else if (spec.key === "lcb") {
+            targetCandidate = -1.80 - speedNormalized * 1.40;
+          } else if (spec.key === "lb_ratio") {
+            const ldNorm = modifiedSet.has("ld_ratio")
+              ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
+              : speedNormalized;
+            targetCandidate = 2.92 + ldNorm * 0.40;
+          } else if (spec.key === "bt_ratio") {
+            const lbNorm = modifiedSet.has("lb_ratio")
+              ? (nextValues.lb_ratio - 2.73) / (3.46 - 2.73)
+              : 0.5;
+            targetCandidate = 3.55 - lbNorm * 0.25 - speedNormalized * 0.10;
+          } else if (spec.key === "fr") {
+            const ldNorm = modifiedSet.has("ld_ratio")
+              ? (nextValues.ld_ratio - 4.39) / (5.14 - 4.39)
+              : 0.5;
+            targetCandidate = 0.240 + ldNorm * 0.110;
+          }
+
+          nextValues[spec.key] = clampToBounds(spec, targetCandidate);
+        }
+      }
+
+      return nextValues;
+    }
+
+    /**
+     * Havelock-inspired residuary resistance (R_R / Delta) predictor calibrated
+     * to Delft Systematic Yacht Series scale.
+     */
+    function predictResiduaryResistance(v) {
+      const frSafe = Math.max(0.125, Math.min(0.450, v.fr));
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
+      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
+      const lcbShift = Math.abs(v.lcb + 2.50) / 2.50;
+
+      const waveBarrier = Math.pow(frSafe / 0.36, 3.6) * Math.exp(3.4 * Math.max(0, frSafe - 0.31));
+      const baseScale = 6.8;
+
+      const geometryFactor =
+        (1.22 - 0.34 * ldNorm) *
+        (0.88 + 0.26 * cpNorm) *
+        (1.06 - 0.12 * lbNorm) *
+        (0.95 + 0.11 * btNorm) *
+        (1.0 + 0.05 * lcbShift);
+
+      const rrOverDelta = baseScale * waveBarrier * geometryFactor;
+      return Math.max(0.1, Number(rrOverDelta.toFixed(2)));
+    }
+
+    function getRegimeInfo(fr) {
+      if (fr < 0.25) {
+        return {
+          label: "[REGIME: SUB-CRITICAL / LOW-SPEED]",
+          detail: "Low wave-making contribution; hull geometry effects are gentle.",
+          badgeClass: "bg-[#e8f4ff] text-black",
+        };
+      }
+      if (fr < 0.375) {
+        return {
+          label: "[REGIME: TRANSITION / PRISMATIC HUMP]",
+          detail: "Wave interference humps and hollows develop along the hull.",
+          badgeClass: "bg-[#fff8dc] text-black",
+        };
+      }
+      return {
+        label: "[REGIME: WAVE-BARRIER APPROACH (HIGH Fr)]",
+        detail: "Steep Havelock wave-making resistance rise approaching hull-speed barrier.",
+        badgeClass: "bg-[#ffe8e8] text-black",
+      };
+    }
+
+    // Application State
+    const state = {
+      values: Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s.defaultValue])),
+      modified: new Set(),
+    };
+
+    function createInitialValues() {
+      return Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s.defaultValue]));
+    }
+
+    function resetAll() {
+      state.values = createInitialValues();
+      state.modified.clear();
+      renderAll();
+    }
+
+    function resetSingleParameter(key) {
+      const spec = FEATURE_SPECS.find((s) => s.key === key);
+      if (!spec) return;
+
+      state.values[key] = spec.defaultValue;
+      state.modified.delete(key);
+
+      if (state.modified.size > 0 && state.modified.size < FEATURE_SPECS.length) {
+        state.values = optimizeUnmodifiedParameters(state.values, state.modified);
+      }
+
+      renderAll();
+    }
+
+    function handleSliderInput(key, rawValue) {
+      const spec = FEATURE_SPECS.find((s) => s.key === key);
+      if (!spec) return;
+      state.values[key] = clampToBounds(spec, rawValue);
+      state.modified.add(key);
+
+      if (state.modified.size > 0 && state.modified.size < FEATURE_SPECS.length) {
+        state.values = optimizeUnmodifiedParameters(state.values, state.modified);
+      }
+
+      renderAll();
+    }
+
+    function renderSliders() {
+      const container = document.getElementById("sliders-container");
+
+      FEATURE_SPECS.forEach((spec) => {
+        const isMod = state.modified.has(spec.key);
+        let row = container.querySelector(`[data-slider-row="${spec.key}"]`);
+
+        if (!row) {
+          row = document.createElement("div");
+          row.setAttribute("data-slider-row", spec.key);
+          row.className = "p-2.5 border border-neutral-600";
+          row.innerHTML = `
+            <div class="flex items-baseline justify-between gap-2 mb-1">
+              <label for="slider-${spec.key}" class="text-xs text-black cursor-pointer">
+                <span data-role="title">${spec.shortLabel}</span>
+                <span class="text-[11px] text-neutral-600 font-normal">(${spec.fullName})</span>
+              </label>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span data-role="value" class="text-xs text-black"></span>
+                <button
+                  type="button"
+                  data-role="reset-param"
+                  aria-label="Reset ${spec.shortLabel} (${spec.fullName})"
+                  class="px-1.5 py-0.5 text-[11px] border border-black bg-[#e2e2e2] text-black hover:bg-[#d0d0d0] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+            <input
+              id="slider-${spec.key}"
+              type="range"
+              min="${spec.min}"
+              max="${spec.max}"
+              step="${spec.step}"
+              value="${state.values[spec.key]}"
+              class="hull-slider"
+            />
+            <div class="flex items-center justify-between text-[11px] text-neutral-600 mt-1">
+              <span>min=${spec.min.toFixed(spec.decimals)}</span>
+              <span data-role="status-tag">[UNMODIFIED]</span>
+              <span>max=${spec.max.toFixed(spec.decimals)}</span>
+            </div>
+          `;
+
+          const sliderEl = row.querySelector(`#slider-${spec.key}`);
+          sliderEl.addEventListener("input", (event) => {
+            handleSliderInput(spec.key, event.target.value);
+          });
+
+          const resetBtn = row.querySelector('[data-role="reset-param"]');
+          if (resetBtn) {
+            resetBtn.addEventListener("click", () => {
+              resetSingleParameter(spec.key);
+            });
+          }
+
+          container.appendChild(row);
+        }
+
         const clampedVal = clampToBounds(spec, state.values[spec.key]);
         state.values[spec.key] = clampedVal;
 
@@ -232,33 +558,33 @@
         }
 
         row.className = isMod
-          ? "p-2.5 rounded-md border border-slate-300 bg-slate-50 transition-colors"
-          : "p-2.5 rounded-md border border-slate-200 bg-white transition-colors";
+          ? "p-2.5 border border-black bg-[#eef4ff]"
+          : "p-2.5 border border-neutral-500 bg-[#fafafa]";
 
         const titleEl = row.querySelector('[data-role="title"]');
         if (titleEl) {
-          titleEl.className = isMod ? "font-bold text-slate-950" : "font-normal text-slate-700";
+          titleEl.className = isMod ? "font-bold text-[#0000cc]" : "font-normal text-black";
         }
 
         const valEl = row.querySelector('[data-role="value"]');
         if (valEl) {
           valEl.textContent = formatValue(spec, clampedVal);
           valEl.className = isMod
-            ? "text-sm font-mono-tabular font-bold text-slate-950"
-            : "text-sm font-mono-tabular font-normal text-slate-600";
+            ? "text-xs font-bold text-[#0000cc]"
+            : "text-xs font-normal text-neutral-800";
         }
 
         const tagEl = row.querySelector('[data-role="status-tag"]');
         if (tagEl) {
           if (state.modified.size === 0) {
-            tagEl.textContent = "Unmodified";
-            tagEl.className = "font-normal text-slate-400";
+            tagEl.textContent = "[UNMODIFIED]";
+            tagEl.className = "font-normal text-neutral-500";
           } else if (isMod) {
-            tagEl.textContent = "Modified";
-            tagEl.className = "font-bold text-slate-900";
+            tagEl.textContent = "[MODIFIED]";
+            tagEl.className = "font-bold text-[#0000cc]";
           } else {
-            tagEl.textContent = "Optimised";
-            tagEl.className = "font-normal text-slate-500";
+            tagEl.textContent = "[OPTIMISED]";
+            tagEl.className = "font-normal text-neutral-700";
           }
         }
 
@@ -287,77 +613,548 @@
       const outputBox = document.getElementById("output-readout-box");
 
       if (count === 0) {
-        banner.className = "rounded-lg border border-slate-200 bg-slate-50/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4";
-        stateBadge.textContent = "Default";
+        banner.className = "bg-white border border-black p-3 sm:p-4";
+        stateBadge.className = "px-1.5 py-0.5 bg-[#eaeaea] text-black border border-black font-bold";
+        stateBadge.textContent = "[DEFAULT STATE]";
         regimeBadge.classList.add("hidden");
-        headline.textContent = "Adjust sliders to begin";
+        headline.textContent = "Awaiting parameter input — adjust sliders to begin";
         description.innerHTML =
-          "Residuary resistance (R<sub>R</sub> / &Delta;) is shown once all 6 inputs are modified.";
+          "No features have been modified yet. Adjust any slider within dataset bounds to start hull optimization; residuary resistance (R<sub>R</sub> / &Delta;) updates live once you modify at least 1 slider.";
         outputBox.classList.add("hidden");
         return;
       }
 
       if (count < total) {
         const remaining = total - count;
-        banner.className = "rounded-lg border border-slate-200 bg-slate-50/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4";
-        stateBadge.textContent = `${count} of ${total} modified`;
-        regimeBadge.classList.add("hidden");
-        headline.textContent = `Optimising remaining ${remaining} parameter${remaining === 1 ? "" : "s"}`;
+        const rrPartial = predictResiduaryResistance(state.values);
+        const regimePartial = getRegimeInfo(state.values.fr);
+
+        banner.className = "bg-white border border-black p-3 sm:p-4";
+        stateBadge.className = "px-1.5 py-0.5 bg-[#eef4ff] text-[#0000cc] border border-black font-bold";
+        stateBadge.textContent = `[PARTIAL ${count}/${total}]`;
+
+        regimeBadge.className = `px-1.5 py-0.5 border border-black text-xs ${regimePartial.badgeClass}`;
+        regimeBadge.textContent = regimePartial.label;
+        regimeBadge.classList.remove("hidden");
+
+        headline.textContent = `Optimising remaining ${remaining} parameter${remaining === 1 ? "" : "s"} — estimated R_R / \u0394 active`;
         description.innerHTML =
-          "Modified parameters are <strong>bold</strong>; unmodified parameters are optimised within dataset bounds.";
-        outputBox.classList.add("hidden");
+          "Modified parameters are shown in <strong>bold</strong>; unmodified parameters are automatically optimised within observed dataset bounds. Showing live estimated residuary resistance (R<sub>R</sub> / &Delta;) from current and optimised parameters.";
+
+        document.getElementById("output-readout-label").innerHTML =
+          `Estimated Output (${count}/${total} Inputs) :: R_R / &Delta;`;
+        document.getElementById("output-rr-value").textContent = rrPartial.toFixed(2);
+        document.getElementById("output-regime-detail").textContent =
+          `Fr = ${state.values.fr.toFixed(3)} | ${remaining} param${remaining === 1 ? "" : "s"} bounded-optimised`;
+        outputBox.classList.remove("hidden");
         return;
       }
 
       const rrValue = predictResiduaryResistance(state.values);
       const regime = getRegimeInfo(state.values.fr);
 
-      banner.className = "rounded-lg border border-slate-300 bg-slate-50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4";
-      stateBadge.textContent = "6 of 6 modified";
+      banner.className = "bg-white border border-black p-3 sm:p-4";
+      stateBadge.className = "px-1.5 py-0.5 bg-[#e6ffe6] text-black border border-black font-bold";
+      stateBadge.textContent = "[COMPLETE 6/6]";
 
-      regimeBadge.className = "text-slate-500";
-      regimeBadge.textContent = `· ${regime.label}`;
+      regimeBadge.className = `px-1.5 py-0.5 border border-black text-xs ${regime.badgeClass}`;
+      regimeBadge.textContent = regime.label;
       regimeBadge.classList.remove("hidden");
 
-      headline.textContent = "Residuary resistance calculated";
+      headline.textContent = "All 6 parameters specified — final residuary resistance calculated";
       description.textContent = regime.detail;
 
+      document.getElementById("output-readout-label").innerHTML =
+        "Final Output :: Residuary Resistance";
       document.getElementById("output-rr-value").textContent = rrValue.toFixed(2);
       document.getElementById("output-regime-detail").textContent =
-        `Fr = ${state.values.fr.toFixed(3)}`;
+        `Fr = ${state.values.fr.toFixed(3)} | Bounded Delft Series Prediction`;
       outputBox.classList.remove("hidden");
     }
 
     /**
-     * Project 3D hull coordinates (x along length [-0.5..0.5], y across beam [-0.5..0.5],
-// ... existing code ... -->
-      ctx.fillStyle = isMod ? "rgba(255, 255, 255, 0.96)" : "rgba(255, 255, 255, 0.88)";
-      ctx.strokeStyle = isMod ? "#0f172a" : "#cbd5e1";
-      ctx.lineWidth = isMod ? 1.4 : 1.0;
+     * Project 3D hull coordinates into a compact isometric 2D screen point.
+     */
+    function projectIsometric(x, y, z, originX, originY, scaleX, scaleY, scaleZ) {
+      const isoAngle = Math.PI / 6;
+      const cosA = Math.cos(isoAngle);
+      const sinA = Math.sin(isoAngle);
+      const screenX = originX + (x - y) * cosA * scaleX;
+      const screenY = originY + (x + y) * sinA * scaleY - z * scaleZ;
+      return { x: screenX, y: screenY };
+    }
 
-      ctx.beginPath();
-      if (typeof ctx.roundRect === "function") {
-        ctx.roundRect(boxX, y, boxW, boxH, 4);
+    /**
+     * Evaluate half-beam and keel/sheer vertical profile at normalized longitudinal
+     * station u in [0, 1] (0 = stern, 1 = bow) from current Delft hull parameters.
+     */
+    function evaluateHullStation(u, v) {
+      const cpNorm = (v.cp - 0.530) / (0.600 - 0.530);
+      const lcbShift = (v.lcb + 2.50) / 2.50;
+      const beamCenterU = Math.max(0.32, Math.min(0.68, 0.50 + lcbShift * 0.08));
+
+      const fullnessExponent = 0.68 - cpNorm * 0.24;
+      let halfBeam = 0;
+      if (u <= beamCenterU) {
+        const s = Math.max(0, u / beamCenterU);
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent);
       } else {
-        ctx.rect(boxX, y, boxW, boxH);
+        const s = Math.max(0, (1 - u) / (1 - beamCenterU));
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent * 1.08);
       }
-      ctx.fill();
-      ctx.stroke();
+
+      const sternRise = Math.pow(Math.max(0, (0.22 - u) / 0.22), 2.0) * 0.35;
+      const bowRise = Math.pow(Math.max(0, (u - 0.80) / 0.20), 2.2) * 0.55;
+      const keelDepth = Math.max(0.08, 1.0 - sternRise - bowRise);
+
+      const sheerHeight = 0.36 + Math.pow(Math.abs(u - 0.48) * 1.4, 1.8) * 0.14;
+
+      return { halfBeam, keelDepth, sheerHeight };
+    }
+
+    /**
+     * Draw a plain rectangular text-only parameter box inside the canvas (NO pointer lines).
+     * Bold when modified; plain when unmodified or optimised.
+     */
+    function drawCanvasParameterReadout(ctx, spec, valueText, x, y, align = "left") {
+      const isMod = state.modified.has(spec.key);
+      const label = `${spec.shortLabel}=${valueText}`;
+
+      ctx.save();
+      ctx.font = isMod
+        ? "700 11px ui-monospace, Menlo, Consolas, monospace"
+        : "400 11px ui-monospace, Menlo, Consolas, monospace";
+      const metrics = ctx.measureText(label);
+      const padX = 6;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 20;
+
+      let boxX = x;
+      if (align === "center") boxX = x - boxW / 2;
+      if (align === "right") boxX = x - boxW;
+
+      ctx.fillStyle = isMod ? "#eef4ff" : "#ffffff";
+      ctx.strokeStyle = isMod ? "#0000cc" : "#777777";
+      ctx.lineWidth = isMod ? 1.5 : 1.0;
+
+      ctx.fillRect(boxX, y, boxW, boxH);
+      ctx.strokeRect(boxX, y, boxW, boxH);
 
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = isMod ? "#0f172a" : "#64748b";
+      ctx.fillStyle = isMod ? "#0000cc" : "#333333";
       ctx.fillText(label, boxX + padX, y + boxH / 2 + 0.5);
       ctx.restore();
     }
 
     /**
-     * Render the compact isometric 3D yacht hull projection on the HTML5 canvas.
+     * Render the programmer-art wireframe isometric 3D yacht hull projection on canvas.
      */
     function renderHullVisualiser() {
-// ... existing code ... -->
+      const canvas = document.getElementById("isometric-hull-canvas");
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth || 720;
+      const cssHeight = canvas.clientHeight || 320;
+      const targetWidth = Math.round(cssWidth * dpr);
+      const targetHeight = Math.round(cssHeight * dpr);
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      // Plain white background with developer graph-paper grid
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      ctx.strokeStyle = "#ececec";
+      ctx.lineWidth = 1;
+      const gridStep = 24;
+      for (let gx = 0; gx <= cssWidth; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 0.5, 0);
+        ctx.lineTo(gx + 0.5, cssHeight);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy <= cssHeight; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy + 0.5);
+        ctx.lineTo(cssWidth, gy + 0.5);
+        ctx.stroke();
+      }
+
+      const v = state.values;
+      const ldNorm = (v.ld_ratio - 4.39) / (5.14 - 4.39);
+      const btNorm = (v.bt_ratio - 2.81) / (4.00 - 2.81);
+      const lbNorm = (v.lb_ratio - 2.73) / (3.46 - 2.73);
+      const frNorm = (v.fr - 0.125) / (0.450 - 0.125);
+
+      const hullHalfSpanX = 145 + ldNorm * 32;
+      const beamScale = (0.72 - lbNorm * 0.24) * 78;
+      const draughtScale = (0.72 - btNorm * 0.24) * 58;
+      const originX = cssWidth * 0.48;
+      const originY = cssHeight * 0.54;
+
+      const numStations = 26;
+
+      // 1. Waterline bounding rectangle in isometric space
+      const wlCorners = [
+        projectIsometric(-hullHalfSpanX * 1.12, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(-hullHalfSpanX * 1.12, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+      ];
+
+      ctx.beginPath();
+      ctx.moveTo(wlCorners[0].x, wlCorners[0].y);
+      for (let i = 1; i < wlCorners.length; i++) {
+        ctx.lineTo(wlCorners[i].x, wlCorners[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 102, 204, 0.05)";
+      ctx.fill();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "#0066cc";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Kelvin wave crests flanking the hull
+      const waveAmplitude = 0.08 + frNorm * 0.28;
+      const waveFrequency = 4.5 + frNorm * 5.0;
+      [-1, 1].forEach((sideSign) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40;
+          const xCoord = -hullHalfSpanX + t * hullHalfSpanX * 2.02;
+          const distFromBow = Math.max(0, 1 - t);
+          const yCoord = sideSign * beamScale * (1.02 + (1 - distFromBow) * 0.35);
+          const zWave =
+            Math.cos(distFromBow * Math.PI * waveFrequency) *
+            waveAmplitude *
+            Math.exp(-distFromBow * 1.35);
+          const pt = projectIsometric(
+            xCoord,
+            yCoord,
+            zWave,
+            originX,
+            originY,
+            1,
+            1,
+            draughtScale
+          );
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = "#0066cc";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+
+      // 2. Isometric 3D hull wireframe stations
+      const starboardSheerPts = [];
+      const portSheerPts = [];
+      const starboardWaterPts = [];
+      const keelPts = [];
+
+      for (let sIdx = 0; sIdx <= numStations; sIdx++) {
+        const u = sIdx / numStations;
+        const xCoord = (u - 0.5) * hullHalfSpanX * 2;
+        const st = evaluateHullStation(u, v);
+        const yMax = st.halfBeam * beamScale;
+        const zKeel = -st.keelDepth;
+        const zSheer = st.sheerHeight;
+
+        const ptKeel = projectIsometric(xCoord, 0, zKeel, originX, originY, 1, 1, draughtScale);
+        const ptStarWater = projectIsometric(xCoord, yMax, 0, originX, originY, 1, 1, draughtScale);
+        const ptStarSheer = projectIsometric(xCoord, yMax, zSheer, originX, originY, 1, 1, draughtScale);
+        const ptPortSheer = projectIsometric(xCoord, -yMax, zSheer, originX, originY, 1, 1, draughtScale);
+
+        keelPts.push(ptKeel);
+        starboardWaterPts.push(ptStarWater);
+        starboardSheerPts.push(ptStarSheer);
+        portSheerPts.push(ptPortSheer);
+
+        if (sIdx % 3 === 0 || sIdx === numStations) {
+          ctx.beginPath();
+          ctx.moveTo(ptPortSheer.x, ptPortSheer.y);
+          ctx.lineTo(ptKeel.x, ptKeel.y);
+          ctx.lineTo(ptStarSheer.x, ptStarSheer.y);
+          ctx.strokeStyle = "#666666";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      // Light flat hatch fill on starboard side
+      ctx.beginPath();
+      ctx.moveTo(starboardSheerPts[0].x, starboardSheerPts[0].y);
+      for (let i = 1; i < starboardSheerPts.length; i++) {
+        ctx.lineTo(starboardSheerPts[i].x, starboardSheerPts[i].y);
+      }
+      for (let i = keelPts.length - 1; i >= 0; i--) {
+        ctx.lineTo(keelPts[i].x, keelPts[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.06)";
+      ctx.fill();
+
+      const drawPolyline = (pts, strokeStyle, lineWidth) => {
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      };
+
+      drawPolyline(portSheerPts, "#555555", 1.2);
+      drawPolyline(starboardWaterPts, "#0066cc", 1.5);
+      drawPolyline(keelPts, "#111111", 1.6);
+      drawPolyline(starboardSheerPts, "#000000", 2.0);
+
+      // 3. Text-only parameter readouts around the viewport (NO pointer lines)
+      const specMap = Object.fromEntries(FEATURE_SPECS.map((s) => [s.key, s]));
+      const topRowY = 10;
+      const bottomRowY = cssHeight - 30;
+
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.ld_ratio,
+        formatValue(specMap.ld_ratio, v.ld_ratio),
+        10,
+        topRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.cp,
+        formatValue(specMap.cp, v.cp),
+        cssWidth * 0.5,
+        topRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.fr,
+        formatValue(specMap.fr, v.fr),
+        cssWidth - 10,
+        topRowY,
+        "right"
+      );
+
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.lcb,
+        formatValue(specMap.lcb, v.lcb),
+        10,
+        bottomRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.bt_ratio,
+        formatValue(specMap.bt_ratio, v.bt_ratio),
+        cssWidth * 0.5,
+        bottomRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        specMap.lb_ratio,
+        formatValue(specMap.lb_ratio, v.lb_ratio),
+        cssWidth - 10,
+        bottomRowY,
+        "right"
+      );
+
+      ctx.restore();
+
       document.getElementById("hull-proportions-summary").textContent =
-        `L/B=${v.lb_ratio.toFixed(2)} · B/T=${v.bt_ratio.toFixed(2)} · Cp=${v.cp.toFixed(3)} · LCB=${v.lcb.toFixed(2)}% · Fr=${v.fr.toFixed(3)}`;
+        `L/B=${v.lb_ratio.toFixed(2)} | B/T=${v.bt_ratio.toFixed(2)} | Cp=${v.cp.toFixed(3)} | LCB=${v.lcb.toFixed(2)}% | Fr=${v.fr.toFixed(3)}`;
+    }
+
+    /**
+     * Build a raw schematic SVG mini-diagram for each of the 6 input parameters.
+     */
+    function createParameterMiniDiagram(spec, value) {
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 240 84");
+      svg.setAttribute("class", "w-full h-20 bg-white border border-neutral-600 block");
+      svg.setAttribute("aria-hidden", "true");
+
+      const norm = (value - spec.min) / Math.max(1e-9, spec.max - spec.min);
+
+      if (spec.key === "lcb") {
+        const axisY = 42;
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", "24");
+        line.setAttribute("y1", axisY);
+        line.setAttribute("x2", "216");
+        line.setAttribute("y2", axisY);
+        line.setAttribute("stroke", "#666666");
+        line.setAttribute("stroke-width", "1.5");
+        svg.appendChild(line);
+
+        const hull = document.createElementNS(ns, "path");
+        hull.setAttribute("d", "M 32 42 Q 120 18 208 42 Q 120 66 32 42 Z");
+        hull.setAttribute("fill", "none");
+        hull.setAttribute("stroke", "#111111");
+        hull.setAttribute("stroke-width", "1.5");
+        svg.appendChild(hull);
+
+        const markerX = 65 + norm * 125;
+        const dot = document.createElementNS(ns, "rect");
+        dot.setAttribute("x", (markerX - 5).toFixed(1));
+        dot.setAttribute("y", (axisY - 5).toFixed(1));
+        dot.setAttribute("width", "10");
+        dot.setAttribute("height", "10");
+        dot.setAttribute("fill", "#0000cc");
+        svg.appendChild(dot);
+      } else if (spec.key === "cp") {
+        const bulge = 12 + norm * 16;
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute(
+          "d",
+          `M 28 42 C ${28 + bulge} ${42 - bulge}, ${212 - bulge} ${42 - bulge}, 212 42 C ${212 - bulge} ${42 + bulge}, ${28 + bulge} ${42 + bulge}, 28 42 Z`
+        );
+        path.setAttribute("fill", "rgba(0, 0, 204, 0.08)");
+        path.setAttribute("stroke", "#0000cc");
+        path.setAttribute("stroke-width", "1.8");
+        svg.appendChild(path);
+      } else if (spec.key === "ld_ratio") {
+        const span = 125 + norm * 65;
+        const startX = (240 - span) / 2;
+        const rect = document.createElementNS(ns, "path");
+        rect.setAttribute(
+          "d",
+          `M ${startX.toFixed(1)} 30 L ${(startX + span).toFixed(1)} 34 L ${(startX + span - 14).toFixed(1)} 54 L ${(startX + 12).toFixed(1)} 54 Z`
+        );
+        rect.setAttribute("fill", "rgba(0, 0, 0, 0.06)");
+        rect.setAttribute("stroke", "#111111");
+        rect.setAttribute("stroke-width", "1.6");
+        svg.appendChild(rect);
+      } else if (spec.key === "bt_ratio") {
+        const halfBeam = 34 + norm * 24;
+        const draught = 32 - norm * 15;
+        const wlY = 28;
+        const wl = document.createElementNS(ns, "line");
+        wl.setAttribute("x1", "24");
+        wl.setAttribute("y1", wlY);
+        wl.setAttribute("x2", "216");
+        wl.setAttribute("y2", wlY);
+        wl.setAttribute("stroke", "#0066cc");
+        wl.setAttribute("stroke-width", "1.4");
+        wl.setAttribute("stroke-dasharray", "4 3");
+        svg.appendChild(wl);
+
+        const sec = document.createElementNS(ns, "path");
+        sec.setAttribute(
+          "d",
+          `M ${(120 - halfBeam).toFixed(1)} ${wlY} Q 120 ${(wlY + draught * 1.45).toFixed(1)} ${(120 + halfBeam).toFixed(1)} ${wlY}`
+        );
+        sec.setAttribute("fill", "rgba(0, 102, 204, 0.08)");
+        sec.setAttribute("stroke", "#111111");
+        sec.setAttribute("stroke-width", "1.8");
+        svg.appendChild(sec);
+      } else if (spec.key === "lb_ratio") {
+        const halfW = 26 - norm * 12;
+        const plan = document.createElementNS(ns, "path");
+        plan.setAttribute(
+          "d",
+          `M 34 42 Q 120 ${(42 - halfW).toFixed(1)} 206 42 Q 120 ${(42 + halfW).toFixed(1)} 34 42 Z`
+        );
+        plan.setAttribute("fill", "rgba(0, 0, 0, 0.06)");
+        plan.setAttribute("stroke", "#111111");
+        plan.setAttribute("stroke-width", "1.6");
+        svg.appendChild(plan);
+      } else {
+        const amp = 4 + norm * 13;
+        const cycles = 2.5 + norm * 3.0;
+        let d = "M 20 42";
+        for (let x = 20; x <= 220; x += 3) {
+          const t = (x - 20) / 200;
+          const y = 42 - Math.sin(t * Math.PI * 2 * cycles) * amp * (0.4 + 0.6 * t);
+          d += ` L ${x} ${y.toFixed(1)}`;
+        }
+        const wave = document.createElementNS(ns, "path");
+        wave.setAttribute("d", d);
+        wave.setAttribute("fill", "none");
+        wave.setAttribute("stroke", "#0066cc");
+        wave.setAttribute("stroke-width", "1.8");
+        svg.appendChild(wave);
+      }
+
+      return svg;
+    }
+
+    function renderParameterReferenceGrid() {
+      const grid = document.getElementById("parameter-reference-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      FEATURE_SPECS.forEach((spec, idx) => {
+        const isMod = state.modified.has(spec.key);
+        const note = PARAMETER_REFERENCE_NOTES[spec.key];
+
+        const card = document.createElement("article");
+        card.className = isMod
+          ? "border border-black bg-[#eef4ff] p-2.5 flex flex-col justify-between gap-2"
+          : "border border-neutral-600 bg-[#fafafa] p-2.5 flex flex-col justify-between gap-2";
+
+        const topBlock = document.createElement("div");
+        topBlock.className = "space-y-1.5";
+
+        const headerRow = document.createElement("div");
+        headerRow.className = "flex items-baseline justify-between gap-2";
+
+        const titleEl = document.createElement("h3");
+        titleEl.className = isMod
+          ? "text-xs font-bold text-[#0000cc]"
+          : "text-xs font-normal text-black";
+        titleEl.textContent = `[${idx + 1}] ${spec.shortLabel} (${spec.fullName})`;
+
+        const valEl = document.createElement("span");
+        valEl.className = isMod
+          ? "text-xs font-bold text-[#0000cc] shrink-0"
+          : "text-xs font-normal text-neutral-700 shrink-0";
+        valEl.textContent = formatValue(spec, state.values[spec.key]);
+
+        headerRow.appendChild(titleEl);
+        headerRow.appendChild(valEl);
+        topBlock.appendChild(headerRow);
+        topBlock.appendChild(createParameterMiniDiagram(spec, state.values[spec.key]));
+
+        const descBlock = document.createElement("div");
+        descBlock.className = "space-y-0.5";
+
+        const subEl = document.createElement("div");
+        subEl.className = "text-[11px] font-bold uppercase text-neutral-700";
+        subEl.textContent = note.subtitle;
+
+        const descEl = document.createElement("p");
+        descEl.className = "text-[11px] text-neutral-700 leading-relaxed";
+        descEl.textContent = note.description;
+
+        descBlock.appendChild(subEl);
+        descBlock.appendChild(descEl);
+
+        card.appendChild(topBlock);
+        card.appendChild(descBlock);
+        grid.appendChild(card);
+      });
     }
 
     function renderParameterLedger() {
@@ -367,38 +1164,38 @@
       FEATURE_SPECS.forEach((spec) => {
         const isMod = state.modified.has(spec.key);
         const tr = document.createElement("tr");
-        tr.className = isMod ? "bg-slate-50/80" : "bg-white";
+        tr.className = isMod ? "bg-[#eef4ff]" : "bg-white";
 
         const nameCell = document.createElement("td");
         nameCell.className = isMod
-          ? "py-2 pr-3 font-bold text-slate-900"
-          : "py-2 pr-3 font-normal text-slate-600";
-        nameCell.textContent = `${spec.shortLabel} (${spec.fullName})`;
+          ? "py-1.5 px-2 border-r border-black font-bold text-[#0000cc]"
+          : "py-1.5 px-2 border-r border-black font-normal text-black";
+        nameCell.textContent = `${spec.shortLabel} — ${spec.fullName}`;
 
         const valCell = document.createElement("td");
         valCell.className = isMod
-          ? "py-2 px-3 font-mono-tabular font-bold text-slate-900"
-          : "py-2 px-3 font-mono-tabular font-normal text-slate-600";
+          ? "py-1.5 px-2 border-r border-black font-bold text-[#0000cc]"
+          : "py-1.5 px-2 border-r border-black font-normal text-neutral-800";
         valCell.textContent = formatValue(spec, state.values[spec.key]);
 
         const boundsCell = document.createElement("td");
-        boundsCell.className = "py-2 px-3 font-mono-tabular text-slate-400";
+        boundsCell.className = "py-1.5 px-2 border-r border-black text-neutral-600";
         boundsCell.textContent = `[${spec.min.toFixed(spec.decimals)}, ${spec.max.toFixed(spec.decimals)}]`;
 
         const stateCell = document.createElement("td");
-        stateCell.className = "py-2 pl-3 text-right";
-        const label = document.createElement("span");
+        stateCell.className = "py-1.5 px-2 text-right";
+        const badge = document.createElement("span");
         if (state.modified.size === 0) {
-          label.className = "font-normal text-slate-400";
-          label.textContent = "Unmodified";
+          badge.className = "font-normal text-neutral-500";
+          badge.textContent = "[UNMODIFIED]";
         } else if (isMod) {
-          label.className = "font-bold text-slate-900";
-          label.textContent = "Modified";
+          badge.className = "font-bold text-[#0000cc]";
+          badge.textContent = "[MODIFIED]";
         } else {
-          label.className = "font-normal text-slate-500";
-          label.textContent = "Optimised";
+          badge.className = "font-normal text-neutral-700";
+          badge.textContent = "[OPTIMISED]";
         }
-        stateCell.appendChild(label);
+        stateCell.appendChild(badge);
 
         tr.appendChild(nameCell);
         tr.appendChild(valCell);
@@ -412,6 +1209,7 @@
       renderSliders();
       renderBannerAndOutput();
       renderHullVisualiser();
+      renderParameterReferenceGrid();
       renderParameterLedger();
     }
 
