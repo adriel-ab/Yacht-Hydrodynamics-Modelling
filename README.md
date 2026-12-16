@@ -2,23 +2,22 @@
 
 ## Project Purpose
 
-This repository contains a computational engineering workflow to predict residuary resistance per unit displacement ($R_R / \Delta$) across the Delft Systematic Yacht Hull Series dataset. The project evaluates analytical wave-resistance physics, machine learning regression, and a physics-guided neural network—strictly bounded to observed dataset ranges—alongside an interactive 3D hull visualiser.
+This repository contains a computational engineering workflow to predict residuary resistance per unit displacement ($R_R / \Delta$) across the Delft Systematic Yacht Hull Series dataset. The project evaluates analytical wave-resistance physics, machine learning regression, and a physics-guided neural network—strictly bounded to observed dataset ranges—alongside interactive 3D hull visualisers.
 
 ## Environment Setup and Dependencies
 
-This project requires Python and the packages pinned in [`requirements.txt`](requirements.txt) (including `numpy`, `scipy`, `pandas`, `scikit-learn`, `matplotlib`, `pytest`, and `ucimlrepo`). Install all dependencies using the following command:
+This project requires Python and the packages pinned in [`requirements.txt`](requirements.txt). Install all dependencies using the following command:
 
-```bash
+```
 python -m pip install -r requirements.txt
 ```
 
 ## Links
 
-* [Interactive Hull Parameter Visualiser (Bounded Delft Series)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/)
-
-* [Interactive Hull Parameter Visualiser (Unstable, extrapolation)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/unstable.html "null")
-
-* [API Reference (`pdoc` & `pydoc`)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/)
+* [Main Project Home Page](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/)
+  * [Interactive Hull Parameter Visualiser (Bounded Delft Series)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/bounded.html)
+  * [Interactive Hull Parameter Visualiser (Unstable, Extrapolation)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/unstable.html)
+  * [API Reference (`pdoc` & `pydoc`)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/)
 
 ## Physics Equations
 
