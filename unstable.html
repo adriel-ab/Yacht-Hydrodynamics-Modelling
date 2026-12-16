@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unbounded Ship &amp; Extrapolation Hull Visualiser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      border-radius: 0 !important;
+    }
+
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+      background-color: #f0f0f0;
+      color: #111111;
+    }
+
+    input[type="range"].hull-slider {
+      width: 100%;
+      cursor: pointer;
+      accent-color: #b91c1c;
+    }
+
+    input[type="range"].hull-slider.in-bounds {
+      accent-color: #15803d;
+    }
+
+    input[type="number"].unbounded-input {
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-xs sm:text-sm">
+  <!-- Top Unstable Mode Header -->
+  <header class="bg-white border-b border-black">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+      <div>
+        <div class="text-[11px] text-[#991b1b] font-bold">
+          [UNSTABLE EXTRAPOLATION MODE] [UNBOUNDED POSITIVE INPUTS &gt; 0] [NO DATASET CLAMPING]
+        </div>
+        <h1 class="text-base sm:text-lg font-bold text-black mt-0.5">
+          Unbounded Ship Hydrodynamics &amp; Extrapolation Visualiser
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <a
+          href="index.html"
+          class="px-3 py-1.5 text-xs font-bold bg-white text-black border border-black hover:bg-[#e5e5e5]"
+        >
+          [&larr; Bounded Delft Optimizer]
+        </a>
+        <button
+          id="reset-baseline-btn"
+          type="button"
+          class="px-3 py-1.5 text-xs font-bold bg-[#e2e2e2] text-black border border-black hover:bg-[#d2d2d2] active:bg-[#bdbdbd] cursor-pointer"
+        >
+          [Reset to Delft Baseline]
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+    <!-- Real Ship Presets Bar -->
+    <section class="bg-white border border-black">
+      <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+        <div>
+          <h2 class="text-xs sm:text-sm font-bold text-black uppercase">
+            Real Vessel &amp; Ship Presets (Extrapolated Beyond Delft Yacht Bounds)
+          </h2>
+          <p class="text-[11px] text-neutral-600">
+            Load historical ocean liners, battleships, and Caribbean cruise ships into the unbounded solver
+          </p>
+        </div>
+        <span id="active-preset-tag" class="text-[11px] font-bold bg-white border border-black px-2 py-0.5 self-start sm:self-auto">
+          [PRESET: CUSTOM / DELFT BASELINE]
+        </span>
+      </div>
+
+      <div class="p-3 space-y-3">
+        <div id="presets-button-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          <!-- Preset buttons injected via JS -->
+        </div>
+
+        <div id="preset-specs-box" class="bg-[#fafafa] border border-neutral-500 p-2.5 text-xs text-neutral-800">
+          <!-- Historical vessel particulars populated via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Instability & Extrapolated Output Banner -->
+    <section
+      id="instability-banner"
+      aria-live="polite"
+      class="bg-white border border-black p-3 sm:p-4"
+    >
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap text-xs">
+            <span
+              id="extrapolation-badge"
+              class="px-1.5 py-0.5 bg-[#ffe4e6] text-[#991b1b] border border-black font-bold"
+            >
+              [EXTRAPOLATION: 0/6 OUT OF BOUNDS]
+            </span>
+            <span
+              id="stability-badge"
+              class="px-1.5 py-0.5 bg-[#fef9c3] text-black border border-black font-bold"
+            >
+              [STABILITY: NOMINAL]
+            </span>
+          </div>
+          <h2 id="instability-headline" class="text-sm sm:text-base font-bold text-black">
+            Unbounded positive inputs enabled — enter any positive value (&gt; 0) or choose a ship preset
+          </h2>
+          <p id="instability-description" class="text-xs text-neutral-700 leading-relaxed">
+            Unlike the bounded Delft yacht optimizer, upper and lower dataset clamps are disabled. Positive inputs (C<sub>p</sub>, L/&nabla;<sup>1/3</sup>, B/T, L/B, Fr &gt; 0) and arbitrary LCB values extrapolate the calibrated Havelock wave-resistance model into heavy-ship and high-Froude regimes.
+          </p>
+        </div>
+
+        <!-- Extrapolated Output Readout Box -->
+        <div
+          id="output-readout-box"
+          class="shrink-0 bg-[#181818] text-white px-4 py-2.5 border border-black min-w-[260px]"
+        >
+          <div class="text-[11px] uppercase text-neutral-300">
+            Unbounded Output :: Extrapolated R<sub>R</sub> / &Delta;
+          </div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="output-rr-value" class="text-2xl sm:text-3xl font-bold text-[#ff6b6b]">
+              &mdash;
+            </span>
+            <span class="text-xs text-neutral-300">R<sub>R</sub> / &Delta;</span>
+          </div>
+          <div id="output-regime-detail" class="text-[11px] text-neutral-300 mt-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two-Column Workbench: Unbounded Inputs Left, Wireframe Visualiser & Ledger Right -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left Column: 6 Unbounded Positive Inputs -->
+      <section class="lg:col-span-5 bg-white border border-black">
+        <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex items-center justify-between">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-black uppercase">
+              Unbounded Hull &amp; Flow Inputs
+            </h2>
+            <p class="text-[11px] text-neutral-600">
+              Type any positive number (&gt; 0) or drag slider (auto-expanding scale)
+            </p>
+          </div>
+          <span class="text-xs font-bold text-[#991b1b] border border-black bg-white px-1.5 py-0.5">
+            NO MAX CAP
+          </span>
+        </div>
+
+        <div id="inputs-container" class="p-3 space-y-2.5">
+          <!-- Unbounded parameter rows injected by JS -->
+        </div>
+      </section>
+
+      <!-- Right Column: Isometric 3D Hull Wireframe & Extrapolation Audit Table -->
+      <section class="lg:col-span-7 space-y-4">
+        <div class="bg-white border border-black">
+          <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+            <div>
+              <h2 class="text-xs sm:text-sm font-bold text-black uppercase">
+                Isometric 3D Ship &amp; Hull Wireframe
+              </h2>
+              <p class="text-[11px] text-neutral-600">
+                Dynamic hull aspect ratio, waterline envelope &amp; Kelvin wave wake (unbounded geometry)
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 text-[11px] bg-white border border-black px-2 py-1">
+              <span class="text-[#991b1b] font-bold">RED/BOLD = Extrapolated</span>
+              <span class="text-neutral-400">|</span>
+              <span class="text-[#15803d] font-normal">Green = In Delft Bounds</span>
+            </div>
+          </div>
+
+          <div class="p-3">
+            <div class="w-full overflow-hidden border border-black bg-white">
+              <canvas
+                id="isometric-hull-canvas"
+                class="w-full h-[320px] sm:h-[340px] block select-none"
+                role="img"
+                aria-label="Isometric 3D ship hull wireframe projection with unbounded parameter readouts"
+              ></canvas>
+            </div>
+
+            <div class="mt-2 text-[11px] text-neutral-600 flex flex-wrap items-center justify-between gap-2">
+              <span>View: isometric 30deg (bow right-forward, stern left-aft)</span>
+              <span id="hull-proportions-summary" class="text-black font-bold"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Extrapolation & Instability Diagnostics Ledger -->
+        <div class="bg-white border border-black">
+          <div class="bg-[#e6e6e6] border-b border-black px-3 py-2 flex items-center justify-between">
+            <h3 class="text-xs sm:text-sm font-bold text-black uppercase">
+              Delft Reference Range vs. Unbounded Input Ledger
+            </h3>
+            <span class="text-[11px] text-[#991b1b] font-bold">Clamping Disabled</span>
+          </div>
+
+          <div class="p-3 overflow-x-auto">
+            <table class="w-full text-left border-collapse border border-black text-xs">
+              <thead>
+                <tr class="bg-[#f2f2f2] border-b border-black text-black">
+                  <th class="py-1.5 px-2 border-r border-black">Parameter</th>
+                  <th class="py-1.5 px-2 border-r border-black">Active Value</th>
+                  <th class="py-1.5 px-2 border-r border-black">Delft Dataset Range</th>
+                  <th class="py-1.5 px-2 text-right">Extrapolation Status</th>
+                </tr>
+              </thead>
+              <tbody id="extrapolation-ledger-body" class="divide-y divide-neutral-400">
+                <!-- Rows populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * Parameter specifications with original Delft yacht bounds for comparison,
+     * while allowing arbitrary unbounded positive inputs (> 0) for positive ratios
+     * and arbitrary finite real values for LCB.
+     */
+    const PARAMETER_SPECS = [
+      {
+        key: "lcb",
+        shortLabel: "LCB",
+        fullName: "Longitudinal Center of Buoyancy",
+        unit: "%",
+        delftMin: -5.0,
+        delftMax: 0.0,
+        sliderMin: -15.0,
+        sliderMax: 15.0,
+        step: 0.05,
+        decimals: 2,
+        defaultValue: -2.50,
+        strictlyPositive: false,
+      },
+      {
+        key: "cp",
+        shortLabel: "Cp",
+        fullName: "Prismatic Coefficient",
+        unit: "",
+        delftMin: 0.530,
+        delftMax: 0.600,
+        sliderMin: 0.05,
+        sliderMax: 1.50,
+        step: 0.005,
+        decimals: 3,
+        defaultValue: 0.565,
+        strictlyPositive: true,
+      },
+      {
+        key: "ld_ratio",
+        shortLabel: "L / \u2207^(1/3)",
+        fullName: "Length-Displacement Ratio",
+        unit: "",
+        delftMin: 4.39,
+        delftMax: 5.14,
+        sliderMin: 0.50,
+        sliderMax: 15.00,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 4.76,
+        strictlyPositive: true,
+      },
+      {
+        key: "bt_ratio",
+        shortLabel: "B / T",
+        fullName: "Beam-Draught Ratio",
+        unit: "",
+        delftMin: 2.81,
+        delftMax: 4.00,
+        sliderMin: 0.20,
+        sliderMax: 12.00,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.40,
+        strictlyPositive: true,
+      },
+      {
+        key: "lb_ratio",
+        shortLabel: "L / B",
+        fullName: "Length-Beam Ratio",
+        unit: "",
+        delftMin: 2.73,
+        delftMax: 3.46,
+        sliderMin: 0.50,
+        sliderMax: 16.00,
+        step: 0.01,
+        decimals: 2,
+        defaultValue: 3.10,
+        strictlyPositive: true,
+      },
+      {
+        key: "fr",
+        shortLabel: "Fr",
+        fullName: "Froude Number",
+        unit: "",
+        delftMin: 0.125,
+        delftMax: 0.450,
+        sliderMin: 0.01,
+        sliderMax: 1.50,
+        step: 0.005,
+        decimals: 3,
+        defaultValue: 0.285,
+        strictlyPositive: true,
+      },
+    ];
+
+    /**
+     * Real vessel presets derived from principal hull dimensions and service/flank speeds:
+     * - RMS Titanic (1912 Olympic-class transatlantic liner)
+     * - RMS Queen Mary (1936 Cunard-White Star express liner)
+     * - USS Missouri BB-63 (Iowa-class fast battleship)
+     * - Icon of the Seas (Royal Caribbean mega cruise ship)
+     * - Delft Series Baseline (reference yacht inside training bounds)
+     */
+    const SHIP_PRESETS = [
+      {
+        id: "titanic",
+        name: "RMS Titanic (1912)",
+        category: "Olympic-Class Ocean Liner",
+        particulars:
+          "L_WL = 259.8 m | Beam = 28.2 m | Draught = 10.54 m | Displacement = 52,310 t | Service Speed = 21.0 kn (Fr = 0.214)",
+        note:
+          "Fine high-aspect ocean liner hull (L/B = 9.21, L/∇^(1/3) = 7.00) well beyond Delft yacht slenderness bounds.",
+        values: {
+          lcb: -1.20,
+          cp: 0.680,
+          ld_ratio: 7.00,
+          bt_ratio: 2.68,
+          lb_ratio: 9.21,
+          fr: 0.214,
+        },
+      },
+      {
+        id: "queen_mary",
+        name: "RMS Queen Mary (1936)",
+        category: "Express Transatlantic Liner",
+        particulars:
+          "L_WL = 309.4 m | Beam = 36.0 m | Draught = 11.84 m | Displacement = 81,961 t | Blue Riband Speed = 30.5 kn (Fr = 0.285)",
+        note:
+          "High-powered express liner with long waterline (L/∇^(1/3) = 7.18, L/B = 8.59) operating near prismatic hump Froude regime.",
+        values: {
+          lcb: -1.50,
+          cp: 0.640,
+          ld_ratio: 7.18,
+          bt_ratio: 3.04,
+          lb_ratio: 8.59,
+          fr: 0.285,
+        },
+      },
+      {
+        id: "uss_missouri",
+        name: "USS Missouri (BB-63)",
+        category: "Iowa-Class Fast Battleship",
+        particulars:
+          "L_WL = 262.1 m | Beam = 32.97 m | Draught = 11.50 m | Full Load = 57,540 t | Flank Speed = 33.0 kn (Fr = 0.335)",
+        note:
+          "High-speed armored warship hull (L/B = 7.95, Fr = 0.335) pushing strong Kelvin wave-making resistance at flank speed.",
+        values: {
+          lcb: -1.80,
+          cp: 0.610,
+          ld_ratio: 6.85,
+          bt_ratio: 2.87,
+          lb_ratio: 7.95,
+          fr: 0.335,
+        },
+      },
+      {
+        id: "caribbean_cruise",
+        name: "Icon of the Seas",
+        category: "Royal Caribbean Cruise Ship",
+        particulars:
+          "L_WL = 335.0 m | Waterline Beam = 48.5 m | Draught = 9.25 m | Displacement ~ 118,000 t | Service Speed = 22.0 kn (Fr = 0.198)",
+        note:
+          "Ultra-wide beam-to-draught mega-cruise hull (B/T = 5.24, Cp = 0.740) prioritizing transverse stability and high block volume.",
+        values: {
+          lcb: -2.10,
+          cp: 0.740,
+          ld_ratio: 6.89,
+          bt_ratio: 5.24,
+          lb_ratio: 6.91,
+          fr: 0.198,
+        },
+      },
+      {
+        id: "cargo_carrier",
+        name: "MSC Irina (ULCV)",
+        category: "Ultra-Large Container Cargo Carrier",
+        particulars:
+          "L_WL = 400.0 m | Beam = 61.3 m | Draught = 16.5 m | Displacement ~ 265,000 t | Service Speed = 22.5 kn (Fr = 0.185)",
+        note:
+          "24,000-TEU container cargo carrier (L/B = 6.53, Cp = 0.675, L/∇^(1/3) = 6.28) combining high cargo capacity with slender box-ship lines.",
+        values: {
+          lcb: -1.60,
+          cp: 0.675,
+          ld_ratio: 6.28,
+          bt_ratio: 3.72,
+          lb_ratio: 6.53,
+          fr: 0.185,
+        },
+      },
+      {
+        id: "oil_carrier",
+        name: "TI Europe (VLCC)",
+        category: "Supertanker Crude Oil Carrier",
+        particulars:
+          "L_WL = 333.0 m | Beam = 60.0 m | Draught = 20.5 m | Displacement ~ 335,000 t | Service Speed = 15.5 kn (Fr = 0.139)",
+        note:
+          "Full-bodied crude oil tanker (Cp = 0.820, LCB = +2.30% forward of midships, L/B = 5.55) operating at low Froude number to limit wave drag.",
+        values: {
+          lcb: 2.30,
+          cp: 0.820,
+          ld_ratio: 4.83,
+          bt_ratio: 2.93,
+          lb_ratio: 5.55,
+          fr: 0.139,
+        },
+      },
+      {
+        id: "billionaire_yacht",
+        name: "Azzam (180 m Megayacht)",
+        category: "Billionaire's Superyacht",
+        particulars:
+          "L_WL = 174.0 m | Beam = 20.8 m | Draught = 4.30 m | Displacement ~ 11,500 t | Sprint Speed = 31.5 kn (Fr = 0.392)",
+        note:
+          "Ultra-slender, shallow-draught private megayacht (L/∇^(1/3) = 7.77, L/B = 8.37, B/T = 4.84) driven by 94,000 hp waterjets into the high-Froude wave-barrier regime.",
+        values: {
+          lcb: -2.40,
+          cp: 0.625,
+          ld_ratio: 7.77,
+          bt_ratio: 4.84,
+          lb_ratio: 8.37,
+          fr: 0.392,
+        },
+      },
+      {
+        id: "speed_boat",
+        name: "Cigarette 515 (Speed Boat)",
+        category: "Offshore Performance Powerboat",
+        particulars:
+          "L_WL = 14.5 m | Beam = 2.90 m | Draught = 0.85 m | Displacement = 9.8 t | High-Speed Run = 33.6 kn (Fr = 1.450)",
+        note:
+          "Deep-V offshore speed boat with aft engine weight bias (LCB = -6.50%, Cp = 0.720) operating far beyond displacement hull speed (Fr = 1.450).",
+        values: {
+          lcb: -6.50,
+          cp: 0.720,
+          ld_ratio: 6.83,
+          bt_ratio: 3.41,
+          lb_ratio: 5.00,
+          fr: 1.450,
+        },
+      },
+      {
+        id: "delft_baseline",
+        name: "Delft Yacht Baseline",
+        category: "Delft Systematic Yacht Series (In-Bounds)",
+        particulars:
+          "L_WL = 10.0 m | Beam = 3.23 m | Draught = 0.95 m | Displacement = 9.2 t | Design Speed = 5.5 kn (Fr = 0.285)",
+        note:
+          "Reference sailing yacht centered inside the observed Delft dataset bounds (0/6 parameters extrapolated).",
+        values: {
+          lcb: -2.50,
+          cp: 0.565,
+          ld_ratio: 4.76,
+          bt_ratio: 3.40,
+          lb_ratio: 3.10,
+          fr: 0.285,
+        },
+      },
+    ];
+
+    const SPEC_MAP = Object.fromEntries(PARAMETER_SPECS.map((s) => [s.key, s]));
+
+    // Application state (defaults to Delft baseline; supports any positive inputs > 0)
+    const state = {
+      values: Object.fromEntries(PARAMETER_SPECS.map((s) => [s.key, s.defaultValue])),
+      activePresetId: "delft_baseline",
+    };
+
+    function isInDelftBounds(spec, value) {
+      return Number.isFinite(value) && value >= spec.delftMin && value <= spec.delftMax;
+    }
+
+    function formatValue(spec, value) {
+      if (!Number.isFinite(value)) return "—";
+      const absVal = Math.abs(value);
+      const formatted =
+        absVal >= 1000
+          ? value.toExponential(2)
+          : Number(value).toFixed(spec.decimals);
+      return spec.unit ? `${formatted} ${spec.unit}` : formatted;
+    }
+
+    function sanitizeInputValue(spec, rawValue, fallbackValue) {
+      const parsed = Number(rawValue);
+      if (!Number.isFinite(parsed)) return fallbackValue;
+      if (spec.strictlyPositive && parsed <= 0) return fallbackValue;
+      return parsed;
+    }
+
+    /**
+     * Unbounded Havelock-inspired residuary resistance predictor (R_R / Delta).
+     * Allows arbitrary positive inputs (> 0) without upper dataset clamping,
+     * showing extrapolated wave-barrier and hull-form behavior.
+     */
+    function predictUnboundedResiduaryResistance(v) {
+      const fr = Math.max(1e-4, v.fr);
+      const ld = Math.max(1e-4, v.ld_ratio);
+      const cp = Math.max(1e-4, v.cp);
+      const bt = Math.max(1e-4, v.bt_ratio);
+      const lb = Math.max(1e-4, v.lb_ratio);
+      const lcb = v.lcb;
+
+      // Normalized departures relative to Delft reference midpoints (unclamped)
+      const ldNorm = (ld - 4.39) / (5.14 - 4.39);
+      const cpNorm = (cp - 0.530) / (0.600 - 0.530);
+      const lbNorm = (lb - 2.73) / (3.46 - 2.73);
+      const btNorm = (bt - 2.81) / (4.00 - 2.81);
+      const lcbShift = Math.abs(lcb + 2.50) / 2.50;
+
+      // Havelock wave-resistance term with damped exponent above Fr = 0.55 to avoid float overflow
+      const effectiveWaveExcess =
+        fr <= 0.55
+          ? Math.max(0, fr - 0.31)
+          : 0.24 + Math.log1p((fr - 0.55) * 4.0) * 0.45;
+      const waveBarrier =
+        Math.pow(fr / 0.36, 3.2) * Math.exp(3.2 * effectiveWaveExcess);
+
+      // Slenderness & prismatic fullness multipliers (bounded positive factors)
+      const slendernessFactor = Math.max(0.28, 1.22 - 0.34 * ldNorm);
+      const fullnessFactor = Math.max(0.45, 0.88 + 0.26 * cpNorm + Math.max(0, cp - 0.65) * 1.35);
+      const aspectFactor = Math.max(0.42, 1.06 - 0.12 * lbNorm);
+      const beamDraughtFactor = Math.max(0.55, 0.95 + 0.11 * btNorm);
+      const lcbFactor = 1.0 + 0.05 * lcbShift;
+
+      const rrOverDelta =
+        6.8 *
+        waveBarrier *
+        slendernessFactor *
+        fullnessFactor *
+        aspectFactor *
+        beamDraughtFactor *
+        lcbFactor;
+
+      return Math.max(0.01, rrOverDelta);
+    }
+
+    function formatResistanceReadout(rr) {
+      if (!Number.isFinite(rr)) return "INF";
+      if (rr >= 10000) return rr.toExponential(2);
+      if (rr >= 100) return rr.toFixed(1);
+      return rr.toFixed(2);
+    }
+
+    function evaluateStabilityDiagnostics(v, outOfBoundsCount) {
+      const reasons = [];
+      if (v.fr > 0.85) reasons.push(`supercritical Fr=${v.fr.toFixed(2)}`);
+      else if (v.fr > 0.45) reasons.push(`above wave-barrier Fr=${v.fr.toFixed(3)}`);
+
+      if (v.cp > 0.85) reasons.push(`bluff hull Cp=${v.cp.toFixed(3)}`);
+      if (v.lb_ratio > 10.0) reasons.push(`extreme L/B=${v.lb_ratio.toFixed(2)}`);
+      if (v.bt_ratio > 6.5) reasons.push(`extreme B/T=${v.bt_ratio.toFixed(2)}`);
+      if (v.ld_ratio > 8.5) reasons.push(`hyper-slender L/∇^(1/3)=${v.ld_ratio.toFixed(2)}`);
+
+      if (v.fr > 0.85 || v.cp > 0.95 || v.lb_ratio > 14.0 || v.bt_ratio > 8.0) {
+        return {
+          badgeText: "[STABILITY: UNSTABLE / SUPERCRITICAL]",
+          badgeClass: "px-1.5 py-0.5 bg-[#fecaca] text-[#7f1d1d] border border-black font-bold",
+          detail: reasons.length > 0 ? `Triggered by ${reasons.join(", ")}` : "Extreme hydrodynamic extrapolation",
+        };
+      }
+
+      if (outOfBoundsCount >= 4 || v.fr > 0.45) {
+        return {
+          badgeText: "[STABILITY: HIGH EXTRAPOLATION]",
+          badgeClass: "px-1.5 py-0.5 bg-[#fed7aa] text-[#7c2d12] border border-black font-bold",
+          detail: reasons.length > 0 ? `Driven by ${reasons.join(", ")}` : `${outOfBoundsCount}/6 parameters outside Delft range`,
+        };
+      }
+
+      if (outOfBoundsCount > 0) {
+        return {
+          badgeText: "[STABILITY: MODERATE EXTRAPOLATION]",
+          badgeClass: "px-1.5 py-0.5 bg-[#fef9c3] text-black border border-black font-bold",
+          detail: `${outOfBoundsCount}/6 parameters extrapolated beyond Delft yacht training range`,
+        };
+      }
+
+      return {
+        badgeText: "[STABILITY: NOMINAL (IN-BOUNDS)]",
+        badgeClass: "px-1.5 py-0.5 bg-[#dcfce7] text-[#14532d] border border-black font-bold",
+        detail: "All 6 parameters lie within observed Delft Systematic Yacht Series bounds",
+      };
+    }
+
+    function applyPreset(presetId) {
+      const preset = SHIP_PRESETS.find((p) => p.id === presetId);
+      if (!preset) return;
+      state.activePresetId = preset.id;
+      PARAMETER_SPECS.forEach((spec) => {
+        state.values[spec.key] = preset.values[spec.key];
+      });
+      renderAll();
+    }
+
+    function resetToBaseline() {
+      applyPreset("delft_baseline");
+    }
+
+    function handleNumericOrSliderChange(key, rawValue, commitFallback = false) {
+      const spec = SPEC_MAP[key];
+      if (!spec) return;
+
+      if (rawValue === "" && !commitFallback) {
+        return;
+      }
+
+      const parsed = Number(rawValue);
+      if (!Number.isFinite(parsed) || (spec.strictlyPositive && parsed <= 0)) {
+        if (commitFallback) {
+          renderInputs();
+        }
+        return;
+      }
+
+      state.values[key] = parsed;
+      state.activePresetId = null;
+      renderAll();
+    }
+
+    function renderPresets() {
+      const grid = document.getElementById("presets-button-grid");
+      const specsBox = document.getElementById("preset-specs-box");
+      const activeTag = document.getElementById("active-preset-tag");
+      if (!grid || !specsBox || !activeTag) return;
+
+      grid.innerHTML = "";
+
+      SHIP_PRESETS.forEach((preset) => {
+        const isSelected = state.activePresetId === preset.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isSelected
+          ? "text-left p-2 border border-black bg-[#181818] text-white cursor-pointer"
+          : "text-left p-2 border border-neutral-600 bg-[#f7f7f7] text-black hover:bg-[#e8e8e8] cursor-pointer";
+
+        btn.innerHTML = `
+          <div class="font-bold text-xs">${isSelected ? "▶ " : ""}${preset.name}</div>
+          <div class="text-[11px] ${isSelected ? "text-neutral-300" : "text-neutral-600"} mt-0.5">${preset.category}</div>
+        `;
+
+        btn.addEventListener("click", () => applyPreset(preset.id));
+        grid.appendChild(btn);
+      });
+
+      const activePreset = SHIP_PRESETS.find((p) => p.id === state.activePresetId);
+      if (activePreset) {
+        activeTag.textContent = `[PRESET: ${activePreset.name.toUpperCase()}]`;
+        specsBox.innerHTML = `
+          <div class="font-bold text-black">${activePreset.name} — ${activePreset.category}</div>
+          <div class="text-[11px] text-neutral-700 mt-0.5">${activePreset.particulars}</div>
+          <div class="text-[11px] text-neutral-600 mt-1">${activePreset.note}</div>
+        `;
+      } else {
+        activeTag.textContent = "[PRESET: CUSTOM UNBOUNDED INPUT]";
+        specsBox.innerHTML = `
+          <div class="font-bold text-black">Custom Unbounded Hull Configuration</div>
+          <div class="text-[11px] text-neutral-700 mt-0.5">
+            User-defined parameters active. Select any historical vessel button above to load its principal hull ratios and speed.
+          </div>
+        `;
+      }
+    }
+
+    function renderInputs() {
+      const container = document.getElementById("inputs-container");
+      if (!container) return;
+
+      PARAMETER_SPECS.forEach((spec) => {
+        const val = state.values[spec.key];
+        const inBounds = isInDelftBounds(spec, val);
+
+        let row = container.querySelector(`[data-input-row="${spec.key}"]`);
+        if (!row) {
+          row = document.createElement("div");
+          row.setAttribute("data-input-row", spec.key);
+          row.className = "p-2.5 border border-black";
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <label for="num-${spec.key}" class="text-xs text-black">
+                <span data-role="title" class="font-bold">${spec.shortLabel}</span>
+                <span class="text-[11px] text-neutral-600">(${spec.fullName})</span>
+              </label>
+              <div class="flex items-center gap-1 shrink-0">
+                <input
+                  id="num-${spec.key}"
+                  type="number"
+                  step="any"
+                  ${spec.strictlyPositive ? 'min="0.0001"' : ""}
+                  aria-label="${spec.shortLabel} numeric value"
+                  class="unbounded-input w-24 px-1.5 py-0.5 text-right text-xs border border-black bg-white text-black font-bold"
+                />
+                ${spec.unit ? `<span class="text-[11px] text-neutral-600">${spec.unit}</span>` : ""}
+              </div>
+            </div>
+            <input
+              id="slider-${spec.key}"
+              type="range"
+              min="${spec.sliderMin}"
+              max="${spec.sliderMax}"
+              step="${spec.step}"
+              value="${val}"
+              aria-label="${spec.shortLabel} slider"
+              class="hull-slider"
+            />
+            <div class="flex items-center justify-between text-[11px] text-neutral-600 mt-1">
+              <span>Delft: [${spec.delftMin.toFixed(spec.decimals)}, ${spec.delftMax.toFixed(spec.decimals)}]</span>
+              <span data-role="bounds-tag">[IN BOUNDS]</span>
+            </div>
+          `;
+
+          const numInput = row.querySelector(`#num-${spec.key}`);
+          numInput.addEventListener("input", (e) => {
+            handleNumericOrSliderChange(spec.key, e.target.value, false);
+          });
+          numInput.addEventListener("change", (e) => {
+            handleNumericOrSliderChange(spec.key, e.target.value, true);
+          });
+          numInput.addEventListener("blur", (e) => {
+            handleNumericOrSliderChange(spec.key, e.target.value, true);
+          });
+
+          const sliderInput = row.querySelector(`#slider-${spec.key}`);
+          sliderInput.addEventListener("input", (e) => {
+            handleNumericOrSliderChange(spec.key, e.target.value, true);
+          });
+
+          container.appendChild(row);
+        }
+
+        // Auto-expand slider range if unbounded numeric input exceeds initial slider scale
+        const sliderEl = row.querySelector(`#slider-${spec.key}`);
+        if (sliderEl) {
+          const dynamicMin = spec.strictlyPositive
+            ? Math.min(spec.sliderMin, Math.max(0.001, val * 0.5))
+            : Math.min(spec.sliderMin, Math.floor(val * 1.25));
+          const dynamicMax = Math.max(spec.sliderMax, Math.ceil(Math.abs(val) * 1.35 * 10) / 10);
+          sliderEl.min = String(dynamicMin);
+          sliderEl.max = String(dynamicMax);
+          sliderEl.value = String(val);
+          sliderEl.classList.toggle("in-bounds", inBounds);
+        }
+
+        const numEl = row.querySelector(`#num-${spec.key}`);
+        if (numEl && document.activeElement !== numEl) {
+          numEl.value = String(val);
+        }
+
+        row.className = inBounds
+          ? "p-2.5 border border-neutral-600 bg-[#f7fff9]"
+          : "p-2.5 border border-black bg-[#fff5f5]";
+
+        const titleEl = row.querySelector('[data-role="title"]');
+        if (titleEl) {
+          titleEl.className = inBounds
+            ? "font-normal text-[#15803d]"
+            : "font-bold text-[#991b1b]";
+        }
+
+        const tagEl = row.querySelector('[data-role="bounds-tag"]');
+        if (tagEl) {
+          if (inBounds) {
+            tagEl.textContent = "[IN DELFT BOUNDS]";
+            tagEl.className = "font-normal text-[#15803d]";
+          } else {
+            const dir = val < spec.delftMin ? "LOW" : "HIGH";
+            tagEl.textContent = `[EXTRAPOLATED ${dir}]`;
+            tagEl.className = "font-bold text-[#991b1b]";
+          }
+        }
+      });
+    }
+
+    function renderBannerAndOutput() {
+      const v = state.values;
+      const outOfBoundsSpecs = PARAMETER_SPECS.filter((s) => !isInDelftBounds(s, v[s.key]));
+      const outCount = outOfBoundsSpecs.length;
+      const total = PARAMETER_SPECS.length;
+
+      const extrapBadge = document.getElementById("extrapolation-badge");
+      const stabBadge = document.getElementById("stability-badge");
+      const headline = document.getElementById("instability-headline");
+      const description = document.getElementById("instability-description");
+      const rrValueEl = document.getElementById("output-rr-value");
+      const regimeDetailEl = document.getElementById("output-regime-detail");
+
+      const diag = evaluateStabilityDiagnostics(v, outCount);
+      const rr = predictUnboundedResiduaryResistance(v);
+
+      if (extrapBadge) {
+        extrapBadge.textContent = `[EXTRAPOLATION: ${outCount}/${total} OUT OF BOUNDS]`;
+        extrapBadge.className =
+          outCount > 0
+            ? "px-1.5 py-0.5 bg-[#ffe4e6] text-[#991b1b] border border-black font-bold"
+            : "px-1.5 py-0.5 bg-[#dcfce7] text-[#14532d] border border-black font-bold";
+      }
+
+      if (stabBadge) {
+        stabBadge.textContent = diag.badgeText;
+        stabBadge.className = diag.badgeClass;
+      }
+
+      if (headline) {
+        headline.textContent =
+          outCount === 0
+            ? "Within Delft yacht training envelope — baseline interpolation regime"
+            : `Extrapolating ${outCount} of ${total} parameters beyond Delft dataset bounds`;
+      }
+
+      if (description) {
+        description.textContent = diag.detail;
+      }
+
+      if (rrValueEl) {
+        rrValueEl.textContent = formatResistanceReadout(rr);
+        rrValueEl.className =
+          outCount > 0
+            ? "text-2xl sm:text-3xl font-bold text-[#ff6b6b]"
+            : "text-2xl sm:text-3xl font-bold text-[#7CFC00]";
+      }
+
+      if (regimeDetailEl) {
+        regimeDetailEl.textContent = `Fr = ${v.fr.toFixed(3)} | L/B = ${v.lb_ratio.toFixed(2)} | Cp = ${v.cp.toFixed(3)}`;
+      }
+    }
+
+    function projectIsometric(x, y, z, originX, originY, scaleX, scaleY, scaleZ) {
+      const isoAngle = Math.PI / 6;
+      const cosA = Math.cos(isoAngle);
+      const sinA = Math.sin(isoAngle);
+      const screenX = originX + (x - y) * cosA * scaleX;
+      const screenY = originY + (x + y) * sinA * scaleY - z * scaleZ;
+      return { x: screenX, y: screenY };
+    }
+
+    /**
+     * Evaluate ship/yacht station envelope at u in [0, 1] (0 = stern, 1 = bow)
+     * across unbounded positive Cp and LCB parameters.
+     */
+    function evaluateShipStation(u, v) {
+      const cpClampedVisual = Math.max(0.25, Math.min(0.95, v.cp));
+      const lcbShift = Math.max(-1.0, Math.min(1.0, v.lcb / 8.0));
+      const beamCenterU = Math.max(0.28, Math.min(0.72, 0.50 + lcbShift * 0.12));
+
+      // Higher Cp produces fuller parallel midbody (tankers/cargo carriers/cruise ships)
+      const fullnessExponent = Math.max(0.18, 1.05 - cpClampedVisual * 0.85);
+      let halfBeam = 0;
+      if (u <= beamCenterU) {
+        const s = Math.max(0, u / beamCenterU);
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent);
+      } else {
+        const s = Math.max(0, (1 - u) / (1 - beamCenterU));
+        halfBeam = Math.pow(Math.sin(s * Math.PI * 0.5), fullnessExponent * 1.05);
+      }
+
+      const sternRise = Math.pow(Math.max(0, (0.18 - u) / 0.18), 2.0) * 0.32;
+      const bowRise = Math.pow(Math.max(0, (u - 0.84) / 0.16), 2.2) * 0.45;
+      const keelDepth = Math.max(0.10, 1.0 - sternRise - bowRise);
+      const sheerHeight = 0.34 + Math.pow(Math.abs(u - 0.50) * 1.4, 1.8) * 0.12;
+
+      return { halfBeam, keelDepth, sheerHeight };
+    }
+
+    function drawCanvasParameterReadout(ctx, spec, valueText, x, y, align = "left") {
+      const inBounds = isInDelftBounds(spec, state.values[spec.key]);
+      const label = `${spec.shortLabel}=${valueText}`;
+
+      ctx.save();
+      ctx.font = inBounds
+        ? "400 11px ui-monospace, Menlo, Consolas, monospace"
+        : "700 11px ui-monospace, Menlo, Consolas, monospace";
+      const metrics = ctx.measureText(label);
+      const padX = 6;
+      const boxW = metrics.width + padX * 2;
+      const boxH = 20;
+
+      let boxX = x;
+      if (align === "center") boxX = x - boxW / 2;
+      if (align === "right") boxX = x - boxW;
+
+      ctx.fillStyle = inBounds ? "#f7fff9" : "#fff1f2";
+      ctx.strokeStyle = inBounds ? "#15803d" : "#b91c1c";
+      ctx.lineWidth = inBounds ? 1.0 : 1.5;
+
+      ctx.fillRect(boxX, y, boxW, boxH);
+      ctx.strokeRect(boxX, y, boxW, boxH);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = inBounds ? "#15803d" : "#991b1b";
+      ctx.fillText(label, boxX + padX, y + boxH / 2 + 0.5);
+      ctx.restore();
+    }
+
+    function renderHullVisualiser() {
+      const canvas = document.getElementById("isometric-hull-canvas");
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cssWidth = canvas.clientWidth || 720;
+      const cssHeight = canvas.clientHeight || 320;
+      const targetWidth = Math.round(cssWidth * dpr);
+      const targetHeight = Math.round(cssHeight * dpr);
+
+      if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+      // Plain white background with developer graph-paper grid
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      ctx.strokeStyle = "#ececec";
+      ctx.lineWidth = 1;
+      const gridStep = 24;
+      for (let gx = 0; gx <= cssWidth; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 0.5, 0);
+        ctx.lineTo(gx + 0.5, cssHeight);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy <= cssHeight; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy + 0.5);
+        ctx.lineTo(cssWidth, gy + 0.5);
+        ctx.stroke();
+      }
+
+      const v = state.values;
+
+      // Smooth asymptotic visual scaling so extreme unbounded ships stay framed on canvas
+      const ldVisual = Math.tanh((v.ld_ratio - 4.5) / 4.0); // -1..1
+      const lbVisual = Math.tanh((v.lb_ratio - 3.0) / 5.5); // -1..1
+      const btVisual = Math.tanh((v.bt_ratio - 3.2) / 3.0); // -1..1
+      const frVisual = Math.min(2.2, Math.max(0.05, v.fr / 0.35));
+
+      const hullHalfSpanX = 148 + ldVisual * 42;
+      const beamScale = Math.max(18, Math.min(88, (0.64 - lbVisual * 0.34) * 86));
+      const draughtScale = Math.max(16, Math.min(72, (0.62 - btVisual * 0.30) * 64));
+      const originX = cssWidth * 0.48;
+      const originY = cssHeight * 0.54;
+
+      const numStations = 28;
+
+      // 1. Waterline bounding plane in isometric space
+      const wlCorners = [
+        projectIsometric(-hullHalfSpanX * 1.12, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, -beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(hullHalfSpanX * 1.15, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+        projectIsometric(-hullHalfSpanX * 1.12, beamScale * 1.45, 0, originX, originY, 1, 1, draughtScale),
+      ];
+
+      ctx.beginPath();
+      ctx.moveTo(wlCorners[0].x, wlCorners[0].y);
+      for (let i = 1; i < wlCorners.length; i++) {
+        ctx.lineTo(wlCorners[i].x, wlCorners[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 102, 204, 0.05)";
+      ctx.fill();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "#0066cc";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Kelvin wave crests flanking the hull (scales with unbounded Fr)
+      const waveAmplitude = Math.min(0.55, 0.07 + frVisual * 0.19);
+      const waveFrequency = Math.min(14.0, 3.8 + frVisual * 4.2);
+      [-1, 1].forEach((sideSign) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 44; i++) {
+          const t = i / 44;
+          const xCoord = -hullHalfSpanX + t * hullHalfSpanX * 2.02;
+          const distFromBow = Math.max(0, 1 - t);
+          const yCoord = sideSign * beamScale * (1.03 + (1 - distFromBow) * 0.36);
+          const zWave =
+            Math.cos(distFromBow * Math.PI * waveFrequency) *
+            waveAmplitude *
+            Math.exp(-distFromBow * 1.25);
+          const pt = projectIsometric(
+            xCoord,
+            yCoord,
+            zWave,
+            originX,
+            originY,
+            1,
+            1,
+            draughtScale
+          );
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = v.fr > 0.45 ? "#b91c1c" : "#0066cc";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+
+      // 2. Isometric 3D ship wireframe stations
+      const starboardSheerPts = [];
+      const portSheerPts = [];
+      const starboardWaterPts = [];
+      const keelPts = [];
+
+      for (let sIdx = 0; sIdx <= numStations; sIdx++) {
+        const u = sIdx / numStations;
+        const xCoord = (u - 0.5) * hullHalfSpanX * 2;
+        const st = evaluateShipStation(u, v);
+        const yMax = st.halfBeam * beamScale;
+        const zKeel = -st.keelDepth;
+        const zSheer = st.sheerHeight;
+
+        const ptKeel = projectIsometric(xCoord, 0, zKeel, originX, originY, 1, 1, draughtScale);
+        const ptStarWater = projectIsometric(xCoord, yMax, 0, originX, originY, 1, 1, draughtScale);
+        const ptStarSheer = projectIsometric(xCoord, yMax, zSheer, originX, originY, 1, 1, draughtScale);
+        const ptPortSheer = projectIsometric(xCoord, -yMax, zSheer, originX, originY, 1, 1, draughtScale);
+
+        keelPts.push(ptKeel);
+        starboardWaterPts.push(ptStarWater);
+        starboardSheerPts.push(ptStarSheer);
+        portSheerPts.push(ptPortSheer);
+
+        if (sIdx % 3 === 0 || sIdx === numStations) {
+          ctx.beginPath();
+          ctx.moveTo(ptPortSheer.x, ptPortSheer.y);
+          ctx.lineTo(ptKeel.x, ptKeel.y);
+          ctx.lineTo(ptStarSheer.x, ptStarSheer.y);
+          ctx.strokeStyle = "#666666";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      // Light flat hatch fill on starboard hull side
+      ctx.beginPath();
+      ctx.moveTo(starboardSheerPts[0].x, starboardSheerPts[0].y);
+      for (let i = 1; i < starboardSheerPts.length; i++) {
+        ctx.lineTo(starboardSheerPts[i].x, starboardSheerPts[i].y);
+      }
+      for (let i = keelPts.length - 1; i >= 0; i--) {
+        ctx.lineTo(keelPts[i].x, keelPts[i].y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.06)";
+      ctx.fill();
+
+      const drawPolyline = (pts, strokeStyle, lineWidth) => {
+        ctx.beginPath();
+        pts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      };
+
+      drawPolyline(portSheerPts, "#555555", 1.2);
+      drawPolyline(starboardWaterPts, "#0066cc", 1.5);
+      drawPolyline(keelPts, "#111111", 1.6);
+      drawPolyline(starboardSheerPts, "#000000", 2.0);
+
+      // 3. Text-only parameter readouts around the viewport (NO pointer lines)
+      const topRowY = 10;
+      const bottomRowY = cssHeight - 30;
+
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.ld_ratio,
+        formatValue(SPEC_MAP.ld_ratio, v.ld_ratio),
+        10,
+        topRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.cp,
+        formatValue(SPEC_MAP.cp, v.cp),
+        cssWidth * 0.5,
+        topRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.fr,
+        formatValue(SPEC_MAP.fr, v.fr),
+        cssWidth - 10,
+        topRowY,
+        "right"
+      );
+
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.lcb,
+        formatValue(SPEC_MAP.lcb, v.lcb),
+        10,
+        bottomRowY,
+        "left"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.bt_ratio,
+        formatValue(SPEC_MAP.bt_ratio, v.bt_ratio),
+        cssWidth * 0.5,
+        bottomRowY,
+        "center"
+      );
+      drawCanvasParameterReadout(
+        ctx,
+        SPEC_MAP.lb_ratio,
+        formatValue(SPEC_MAP.lb_ratio, v.lb_ratio),
+        cssWidth - 10,
+        bottomRowY,
+        "right"
+      );
+
+      ctx.restore();
+
+      const summaryEl = document.getElementById("hull-proportions-summary");
+      if (summaryEl) {
+        summaryEl.textContent =
+          `L/B=${v.lb_ratio.toFixed(2)} | B/T=${v.bt_ratio.toFixed(2)} | Cp=${v.cp.toFixed(3)} | LCB=${v.lcb.toFixed(2)}% | Fr=${v.fr.toFixed(3)}`;
+      }
+    }
+
+    function renderExtrapolationLedger() {
+      const tbody = document.getElementById("extrapolation-ledger-body");
+      if (!tbody) return;
+      tbody.innerHTML = "";
+
+      PARAMETER_SPECS.forEach((spec) => {
+        const val = state.values[spec.key];
+        const inBounds = isInDelftBounds(spec, val);
+
+        const tr = document.createElement("tr");
+        tr.className = inBounds ? "bg-white" : "bg-[#fff5f5]";
+
+        const nameCell = document.createElement("td");
+        nameCell.className = inBounds
+          ? "py-1.5 px-2 border-r border-black font-normal text-black"
+          : "py-1.5 px-2 border-r border-black font-bold text-[#991b1b]";
+        nameCell.textContent = `${spec.shortLabel} — ${spec.fullName}`;
+
+        const valCell = document.createElement("td");
+        valCell.className = inBounds
+          ? "py-1.5 px-2 border-r border-black font-normal text-[#15803d]"
+          : "py-1.5 px-2 border-r border-black font-bold text-[#991b1b]";
+        valCell.textContent = formatValue(spec, val);
+
+        const boundsCell = document.createElement("td");
+        boundsCell.className = "py-1.5 px-2 border-r border-black text-neutral-600";
+        boundsCell.textContent = `[${spec.delftMin.toFixed(spec.decimals)}, ${spec.delftMax.toFixed(spec.decimals)}]`;
+
+        const statusCell = document.createElement("td");
+        statusCell.className = "py-1.5 px-2 text-right";
+        const badge = document.createElement("span");
+        if (inBounds) {
+          badge.className = "font-normal text-[#15803d]";
+          badge.textContent = "[IN DELFT BOUNDS]";
+        } else {
+          const pctDelta =
+            val < spec.delftMin
+              ? (((spec.delftMin - val) / Math.max(1e-6, spec.delftMax - spec.delftMin)) * 100).toFixed(0)
+              : (((val - spec.delftMax) / Math.max(1e-6, spec.delftMax - spec.delftMin)) * 100).toFixed(0);
+          badge.className = "font-bold text-[#991b1b]";
+          badge.textContent =
+            val < spec.delftMin
+              ? `[BELOW MIN (-${pctDelta}% span)]`
+              : `[ABOVE MAX (+${pctDelta}% span)]`;
+        }
+        statusCell.appendChild(badge);
+
+        tr.appendChild(nameCell);
+        tr.appendChild(valCell);
+        tr.appendChild(boundsCell);
+        tr.appendChild(statusCell);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAll() {
+      renderPresets();
+      renderInputs();
+      renderBannerAndOutput();
+      renderHullVisualiser();
+      renderExtrapolationLedger();
+    }
+
+    const resetBtn = document.getElementById("reset-baseline-btn");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", resetToBaseline);
+    }
+    window.addEventListener("resize", renderHullVisualiser);
+
+    // Initialize default Delft baseline on load
+    renderAll();
+  </script>
+</body>
+</html>

@@ -14,7 +14,10 @@ python -m pip install -r requirements.txt
 
 ## Links
 
-* [Interactive Hull Parameter Optimizer & Visualiser](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/)
+* [Interactive Hull Parameter Visualiser (Bounded Delft Series)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/)
+
+* [Interactive Hull Parameter Visualiser (Unstable, extrapolation)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/unstable.html "null")
+
 * [API Reference (`pdoc` & `pydoc`)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/)
 
 ## Physics Equations
