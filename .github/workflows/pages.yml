@@ -1,9 +1,8 @@
-name: Deploy to GitHub Pages
+name: Deploy GitHub Pages
 
 on:
   push:
-    branches:
-      - main
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -12,15 +11,16 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  build-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,36 +28,21 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
-      - name: Install dependencies for pydoc
+      - name: Install dependencies
         run: |
-          if [ -f requirements.txt ]; then
-            python -m pip install --upgrade pip
-            python -m pip install -r requirements.txt
-          fi
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt || python -m pip install numpy scipy pandas scikit-learn matplotlib ucimlrepo
+          python -m pip install --upgrade pdoc
 
-      - name: Refresh pydoc HTML reference in docs/
+      - name: Build static site and API documentation
         run: |
-          mkdir -p docs
-          export PYTHONPATH="$PWD:${PYTHONPATH:-}"
-          export MPLBACKEND="Agg"
-          python -m pydoc -w \
-            src.data_loader \
-            src.extrapolation_regression \
-            src.figures \
-            src.full_regression \
-            src.model_selection \
-            src.optimal_figures \
-            src.optimal_model \
-            src.pgnn_model \
-            src.phys_equations \
-            src.phys_model || true
+          mkdir -p docs/pdoc
+          python -m pdoc src -o docs/pdoc || true
+          python -m pydoc -w src.data_loader src.extrapolation_regression src.figures src.full_regression src.model_selection src.optimal_figures src.optimal_model src.pgnn_model src.phys_equations src.phys_model || true
           mv -f src.*.html docs/ 2>/dev/null || true
-          python -m pdoc src -o docs/ 2>/dev/null || true
 
-      - name: Assemble GitHub Pages site artifact
-        run: |
           rm -rf _site
           mkdir -p _site/docs
           cp index.html _site/index.html
@@ -69,7 +54,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: "_site"
 
       - name: Deploy to GitHub Pages
         id: deployment
