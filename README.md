@@ -19,6 +19,33 @@ python -m pip install -r requirements.txt
   * [Interactive Hull Parameter Visualiser (Unstable, Extrapolation)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/unstable.html)
   * [API Reference (`pdoc` & `pydoc`)](https://adriel-ab.github.io/Yacht-Hydrodynamics-Modelling/docs/)
 
+## Source Data & Features
+
+Models are trained and evaluated on the **Yacht Hydrodynamics** dataset from the [UCI Machine Learning Repository](https://archive.ics.uci.edu/ml/datasets/yacht+hydrodynamics) (`doi:10.24432/C5XG7R`), originating from the Delft Systematic Yacht Hull Series (DSYHS) experiments by Gerritsma, Onnink, & Versluis (1981) at the Delft Ship Hydromechanics Laboratory.
+
+* **Observations:** $308$ experiments across $22$ distinct hull forms derived from a parent hull related to the *Standfast 43* (designed by Frans Maas).
+* **Missing Values:** None.
+* **Task:** Multivariate regression predicting residuary resistance from hull geometry coefficients and dimensionless speed.
+
+### Input Features ($6$)
+
+| # | Symbol | Feature Name | Units / Scale | UCI Source Range | Description |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | $\text{LCB}$ | Longitudinal position of the center of buoyancy | Adimensional ($\%$ of $L_{WL}$) | $[-5.00,\, 0.00]$ | Longitudinal centroid of displaced volume relative to midships (negative values lie aft of midships). |
+| 2 | $C_p$ | Prismatic coefficient | Adimensional | $[0.530,\, 0.600]$ | Ratio of displaced volume to a prism of length $L_{WL}$ and maximum submerged cross-sectional area; captures longitudinal volume fullness. |
+| 3 | $L / \nabla^{1/3}$ | Length-displacement ratio | Adimensional | $[4.34,\, 5.14]$ | Waterline length divided by the cube root of displacement volume; measures overall hull slenderness. |
+| 4 | $B / T$ | Beam-draught ratio | Adimensional | $[2.81,\, 5.35]$ | Ratio of waterline beam ($B$) to hull draught ($T$); reflects transverse proportions and shallowness. |
+| 5 | $L / B$ | Length-beam ratio | Adimensional | $[2.73,\, 3.64]$ | Planform aspect ratio of waterline length ($L$) to beam ($B$); governs entrance and run fineness. |
+| 6 | $Fr$ | Froude number | Adimensional | $[0.125,\, 0.450]$ | Dimensionless speed ($V / \sqrt{g L}$) governing Kelvin wave wavelength and wave-making intensity. |
+
+### Output Feature ($1$)
+
+| # | Symbol | Target Name | Units / Scale | UCI Source Range | Description |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| 7 | $R_R / \Delta$ | Residuary resistance per unit weight of displacement | Adimensional (tabulated as $1000 \cdot R_R / \Delta$) | $[0.01,\, 62.42]$ | Measured wave-making and form-related resistance remaining after subtracting frictional resistance, normalized by displacement weight. |
+
+> **Note on Visualiser Bounds:** The interactive visualisers (`bounded.html` and `unstable.html`) currently reference slightly narrower bounds for three geometric features ($L / \nabla^{1/3} \in [4.39,\, 5.14]$, $B / T \in [2.81,\, 4.00]$, and $L / B \in [2.73,\, 3.46]$) than the full $308$-row UCI dataset listed above. Update those constants if you want the visualiser limits to match the complete source domain.
+
 ## Physics Equations
 
 $$Fr = \frac{V}{\sqrt{g L}}, \qquad \gamma = \frac{1}{Fr^2}$$
